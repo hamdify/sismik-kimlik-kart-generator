@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; margin: 0; }
+
+/* Leaflet harita container'ı için minimum yükseklik */
+.leaflet-container {
+  background: #ECE2D0;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+/* Bina poligonları hover efekti */
+.building-hover {
+  fill-opacity: 0.4;
+  stroke-width: 2;
+  cursor: pointer;
+}
+.building-selected {
+  fill: #A32D2D;
+  fill-opacity: 0.55;
+  stroke: #791F1F;
+  stroke-width: 2.5;
+}
+
+/* ====== PDF / Yazdırma ====== */
+.print-sheet { display: none; }
+
+@media print {
+  .screen-root { display: none !important; }
+  .print-sheet {
+    display: block !important;
+    background: #fff;
+    color: #2C2C2A;
+  }
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body, #root { height: auto; background: #fff; }
+  /* Renkleri baskıda koru */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

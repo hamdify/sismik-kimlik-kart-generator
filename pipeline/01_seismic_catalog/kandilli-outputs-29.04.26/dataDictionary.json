@@ -1,0 +1,46 @@
+{
+  "tarih_saat": {
+    "tip": "datetime64",
+    "aciklama": "Deprem tarih ve saati (yerel)"
+  },
+  "enlem": {
+    "tip": "float64",
+    "aciklama": "Kuzey enlemi (derece)"
+  },
+  "boylam": {
+    "tip": "float64",
+    "aciklama": "Doğu boylamı (derece)"
+  },
+  "derinlik_km": {
+    "tip": "float64",
+    "aciklama": "Deprem derinliği (km)"
+  },
+  "md": {
+    "tip": "float64",
+    "aciklama": "Süre büyüklüğü (Duration Magnitude)"
+  },
+  "ml": {
+    "tip": "float64",
+    "aciklama": "Yerel büyüklük (Richter)"
+  },
+  "mw": {
+    "tip": "float64",
+    "aciklama": "Moment büyüklüğü"
+  },
+  "buyukluk": {
+    "tip": "float64",
+    "aciklama": "Birincil büyüklük (Mw > ML > MD)"
+  },
+  "yer": {
+    "tip": "string",
+    "aciklama": "Deprem yeri"
+  },
+  "il": {
+    "tip": "string",
+    "aciklama": "İl (parantezden çıkarılmış)"
+  },
+  "cozum_niteligi": {
+    "tip": "string",
+    "aciklama": "Çözüm niteliği (İlksel/Revize)"
+  }
+}

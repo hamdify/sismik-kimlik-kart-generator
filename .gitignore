@@ -1,0 +1,24 @@
+# --- Node / Vite (app/) ---
+node_modules/
+dist/
+.vite/
+*.local
+
+# --- Python / Jupyter (pipeline/) ---
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# --- OS / editör ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Claude Code yerel ayarları ---
+.claude/
+
+# --- Büyük ham raster (varsa) ---
+*.tif
+global_vs30.tif

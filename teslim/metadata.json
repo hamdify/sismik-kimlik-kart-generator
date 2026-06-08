@@ -1,0 +1,22 @@
+{
+  "proje": "Sismik Kimlik (Seismic Identity)",
+  "kurum": "Istanbul Teknik Universitesi - Mimari Tasarimda Bilisim YL",
+  "veri_kaynagi": [
+    "AFAD Deprem Katalogu (apiv2/event/filter)",
+    "Bogazici Universitesi Kandilli Rasathanesi (sondepremler.asp, windows-1254)"
+  ],
+  "toplam_kayit": 3437,
+  "kaynak_dagilimi": {
+    "afad": 2937,
+    "kandilli": 500
+  },
+  "tarih_araligi": [
+    "2025-04-29 00:47:34",
+    "2026-04-29 13:24:18"
+  ],
+  "grup_uyeleri": [
+    "Hamdi (tek kisilik proje)"
+  ],
+  "arastirma_sorusu": "Dusuk maliyetli ve acik veriyle, bir yapinin sismik davranisi bina olceginde — sehir/bolge genellemesi yapmadan — karakterize edilebilir mi?",
+  "olusturulma": "2026-06-07"
+}

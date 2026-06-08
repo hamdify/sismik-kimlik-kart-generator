@@ -1,0 +1,54 @@
+{
+  "tarih_saat": {
+    "tip": "datetime64[ns]",
+    "aciklama": "Olayin yerel tarih ve saati (YYYY-MM-DD HH:MM:SS).",
+    "kaynak": "AFAD apiv2 / Kandilli sondepremler"
+  },
+  "enlem": {
+    "tip": "float64",
+    "birim": "ondalik derece (WGS84)",
+    "aciklama": "Episantr enlemi.",
+    "aralik": [
+      34.6733,
+      41.6135
+    ]
+  },
+  "boylam": {
+    "tip": "float64",
+    "birim": "ondalik derece (WGS84)",
+    "aciklama": "Episantr boylami.",
+    "aralik": [
+      22.921,
+      43.866
+    ]
+  },
+  "derinlik_km": {
+    "tip": "float64",
+    "birim": "km",
+    "aciklama": "Odak derinligi. 0 = bildirilmemis/varsayilan; ~7 km'de AFAD varsayilan derinlik yigilmasi gozlenir.",
+    "aralik": [
+      0.0,
+      139.3
+    ]
+  },
+  "buyukluk": {
+    "tip": "float64",
+    "aciklama": "Birincil buyukluk. Mw > ML > MD onceligiyle birlestirildi; farkli olceklerin karisimi (bkz. bias).",
+    "aralik": [
+      0.6,
+      5.0
+    ]
+  },
+  "yer": {
+    "tip": "str",
+    "aciklama": "Olay yer tanimi (serbest metin). Kaynaga gore format farkli: Kandilli BUYUK HARF, AFAD '... - [mesafe km] Ilce (Il)'."
+  },
+  "kaynak": {
+    "tip": "str",
+    "aciklama": "Veri kaynagi.",
+    "olasi_degerler": [
+      "afad",
+      "kandilli"
+    ]
+  }
+}

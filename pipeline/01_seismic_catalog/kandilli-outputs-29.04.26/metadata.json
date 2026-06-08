@@ -1,0 +1,17 @@
+{
+  "veri_kaynagi": "Boğaziçi Üniversitesi Kandilli Rasathanesi (KRDAE)",
+  "url": "http://www.koeri.boun.edu.tr/scripts/lst0.asp",
+  "toplam_kayit": 500,
+  "cekim_tarihi": "2026-04-29T11:01:21.873185",
+  "tarih_araligi": {
+    "baslangic": "2026-04-24 11:58:16",
+    "bitis": "2026-04-29 13:24:18"
+  },
+  "calisma_yurutucusu": [
+    "Hamdi Çakır"
+  ],
+  "ders-danismani": [
+    "Can Uzun"
+  ],
+  "arastirma_sorusu": "İstanbul çevresindeki sismik aktivite ile bina titreşim verileri arasında korelasyon var mıdır?"
+}
