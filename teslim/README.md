@@ -1,13 +1,13 @@
 # Sismik Kimlik — Veri Seti ve Denetim
 
-İTÜ Mimari Tasarımda Bilişim YL · Özel Konular dersi final projesi
-Tek kişilik proje · İstanbul, 2026
+İTÜ Mimari Tasarımda Bilişim YL · Mimari Tasarımda Bilişim'de Özel Konular dersi final projesi
+ · İstanbul, Haziran 2026
 
 ---
 
 ## Araştırma Sorusu
 
-> **Düşük maliyetli ve açık veriyle, bir yapının sismik davranışı bina ölçeğinde — şehir/bölge genellemesi yapmadan — karakterize edilebilir mi?**
+> **Düşük maliyetli ve açık veriyle, bir yapının sismik davranışı bina ölçeğinde - şehir/bölge genellemesi yapmadan - karakterize edilebilir mi?**
 
 Mevcut deprem risk haritaları şehir veya ilçe ölçeğinde çalışır; aynı mahalledeki iki bina aynı renge boyanır. Bu proje, açık kaynaklardan toplanan deprem kataloğunu (AFAD + Kandilli), zemin verisini (USGS Vs30) ve düşük maliyetli bir sensörle (Arduino + MPU6050) ölçülen bina doğal periyodunu birleştirerek *tek bir yapıya* özgü bir **sismik kimlik kartı** üretir.
 
@@ -62,7 +62,7 @@ Tüm analizler `04_audit.ipynb` ile üretildi. Çıktı: `dataset.pkl` + aşağ�
 - `kaynak` yalnızca iki geçerli değer içeriyor: `afad` (2.937), `kandilli` (500).
 - Negatif derinlik **yok**, negatif/sıfır büyüklük **yok**.
 - **Soft uyarı 1:** 12 kayıtta `derinlik_km = 0` — ölçülmüş değil, bildirilmemiş/varsayılan değer. Korundu, sözlükte işaretlendi.
-- **Soft uyarı 2:** 98 kayıt Türkiye bbox'unun dışında (Girit, Yunanistan, Ege). Bunlar hata değil, gerçek bölgesel olaylar; projenin İstanbul kapsamı için downstream'de filtrelenebilir.
+- **Soft uyarı 2:** 98 kayıt Türkiye bbox'unun dışında (Girit, Yunanistan, Ege).
 
 ### 2. Eksik Veri (Missing Data)
 - **Tüm sütunlarda %0 eksik.** 3.437/3.437 satır tam dolu.
@@ -74,7 +74,7 @@ Tüm analizler `04_audit.ipynb` ile üretildi. Çıktı: `dataset.pkl` + aşağ�
 | `buyukluk` | [0.40, 2.80] | 142 (%4.1) |
 | `derinlik_km` | [3.93, 12.09] | 439 (%12.8) |
 
-- **Kritik yorum:** Büyüklükte aykırı işaretlenen 142 kayıt, aslında ilgilendiğimiz **büyük/nadir depremler** (M2.8–5.0). Standart "aykırıları sil" yaklaşımı burada tam olarak yanlış olurdu — bu yüzden hiçbiri silinmedi.
+- **Kritik yorum:** Büyüklükte aykırı işaretlenen 142 kayıt, aslında ilgilendiğimiz **büyük/nadir depremler** (M2.8–5.0). Standart "aykırıları sil" yaklaşımı burada uygulanamaz. Bu yüzden hiçbiri silinmedi.
 - En büyük 5 olay: 2026-04-24 Girit (M5.0), 2025-10-02 Marmara (M5.0), 2026-04-28 Yunanistan (M4.9), 2026-04-27 Girit (M4.8), 2026-04-28 Yunanistan (M4.7).
 
 ### 4. Dağılım + İstatistik Özet
@@ -112,12 +112,8 @@ Tüm analizler `04_audit.ipynb` ile üretildi. Çıktı: `dataset.pkl` + aşağ�
 
 **Ana mesaj.** Risk tek bir renk değildir; her yapının kendine özgü bir "sismik kimliği" vardır ve bu, düşük maliyetli açık veriyle üretilebilir.
 
-**Hedef kitle.** Mimarlar, şehir plancıları ve teknik okuryazarlığı orta düzey karar vericiler. Sismolog değil — bu yüzden görsel dil mühendislik denklemlerinden çok **mekânsal/sezgisel kodlamaya** dayanır (mimari arka plana uygun).
+**Hedef kitle.** Mimarlar, şehir plancıları ve teknik okuryazarlığı orta düzey karar vericiler. Görsel dil mühendislik denklemlerinden çok **mekânsal/sezgisel kodlamaya** dayanır (mimari arka plana uygun).
 
-**Tasarım kararları.**
-- Üç katmanlı broşür: (1) veri toplama + birleştirme pipeline'ı, (2) Vs30 + deprem coğrafyası, (3) sismik kimlik kartı.
-- Statik broşürde arayüzün bir görüntüsü de yer alır — interaktif platformun varlığını basılı ortamda da göstermek için.
-- Renk ve halka kodlaması okunabilirlik için sınırlı tutulur; jüri 4 dakikada hikâyeyi takip edebilmeli.
 
 ---
 

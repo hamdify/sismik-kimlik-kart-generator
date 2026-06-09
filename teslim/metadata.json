@@ -1,5 +1,5 @@
 {
-  "proje": "Sismik Kimlik (Seismic Identity)",
+  "proje": "Yapi Merkezli Sismik Kimlik Karti Üretici",
   "kurum": "Istanbul Teknik Universitesi - Mimari Tasarimda Bilisim YL",
   "veri_kaynagi": [
     "AFAD Deprem Katalogu (apiv2/event/filter)",
@@ -15,7 +15,7 @@
     "2026-04-29 13:24:18"
   ],
   "grup_uyeleri": [
-    "Hamdi (tek kisilik proje)"
+    "Hamdi Cakir"
   ],
   "arastirma_sorusu": "Dusuk maliyetli ve acik veriyle, bir yapinin sismik davranisi bina olceginde — sehir/bolge genellemesi yapmadan — karakterize edilebilir mi?",
   "olusturulma": "2026-06-07"
