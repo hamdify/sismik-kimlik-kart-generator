@@ -1,16 +1,16 @@
 // ============================================================
-// Overpass API entegrasyonu
-// Kullanıcı haritada bir konuma tıklayınca o noktadaki binayı
-// poligonu ve etiketleriyle birlikte çeker.
+// Overpass API integration
+// When the user clicks a location on the map, the building at that
+// point is fetched together with its polygon and tags.
 // ============================================================
 
 const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 
 /**
- * Belirli bir konum etrafındaki binaları sorgular.
+ * Queries the buildings around a given location.
  * @param {number} lat
  * @param {number} lon
- * @param {number} radiusM - metre cinsinden arama yarıçapı
+ * @param {number} radiusM - search radius in metres
  * @returns {Promise<Array>}
  */
 export async function queryBuildings(lat, lon, radiusM = 30) {
@@ -43,15 +43,15 @@ function parseElement(el) {
   const polygon = el.geometry.map((pt) => [pt.lat, pt.lon]);
   const tags = el.tags || {};
 
-  // Kat sayısı — birden çok etikette olabilir
+  // Floor count — may live in more than one tag
   const floorsRaw = tags['building:levels'] || tags['levels'] || null;
   const floors = floorsRaw ? parseInt(floorsRaw, 10) : null;
 
-  // Yükseklik — metre cinsinden, ama bazen "12 m" gibi yazılıyor
+  // Height — in metres, but sometimes written as "12 m"
   const heightRaw = tags['height'] || tags['building:height'] || null;
   const height = heightRaw ? parseFloat(heightRaw) : null;
 
-  // Centroid (basit ortalama, küçük poligonlar için yeterince doğru)
+  // Centroid (plain average, accurate enough for small polygons)
   const cx = polygon.reduce((s, p) => s + p[0], 0) / polygon.length;
   const cy = polygon.reduce((s, p) => s + p[1], 0) / polygon.length;
 
@@ -71,12 +71,12 @@ function parseElement(el) {
 }
 
 /**
- * Polygon'un yaklaşık alanını döner (m²).
- * Küçük poligonlar için yeterli — bina seçiminde doğruluk kritik değil.
+ * Returns the approximate area of the polygon (m²).
+ * Good enough for small polygons; precision is not critical here.
  */
 export function polygonAreaM2(polygon) {
   if (polygon.length < 3) return 0;
-  // Lat/lon → metre dönüşümü (küçük ölçek için)
+  // Lat/lon → metre conversion (small-scale approximation)
   const latMean = polygon.reduce((s, p) => s + p[0], 0) / polygon.length;
   const mPerLat = 111320;
   const mPerLon = 111320 * Math.cos((latMean * Math.PI) / 180);

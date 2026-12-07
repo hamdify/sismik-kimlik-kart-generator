@@ -1,5 +1,8 @@
-import { vs30Class, heightFromFloors } from '../lib/encoding.js';
-import { sourceColor, T0_SOURCE } from '../lib/t0Resolver.js';
+import { vs30Code, heightFromFloors } from '../lib/encoding.js';
+import { sourceColor } from '../lib/t0Resolver.js';
+import { useI18n } from '../lib/i18n.jsx';
+
+const SYSTEMS = ['concrete', 'steel', 'masonry', 'composite'];
 
 export default function BuildingPanel({
   building,
@@ -17,19 +20,21 @@ export default function BuildingPanel({
   buildingNo,
   onBuildingNoChange,
 }) {
+  const { t } = useI18n();
+
   return (
     <div className="bg-paper border-b border-hair px-5 py-4">
-      {/* Üst — düzenlenebilir yapı adı + numarası */}
+      {/* Top — editable structure name + number */}
       <div className="mb-3">
         <div className="text-[10px] tracking-[0.2em] font-semibold text-red mb-1">
-          SEÇİLİ YAPI
+          {t('panel.selected')}
         </div>
         <div className="flex gap-2 items-center">
           <input
             type="text"
             value={buildingName ?? ''}
             onChange={(e) => onBuildingNameChange(e.target.value)}
-            placeholder="Yapı adı (örn. B-0421 Kadıköy konut)"
+            placeholder={t('panel.namePlaceholder')}
             className="flex-1 min-w-0 text-base font-serif text-charcoal bg-white border border-hair px-2 py-1 focus:outline-none focus:border-red"
           />
           <input
@@ -46,47 +51,51 @@ export default function BuildingPanel({
         </div>
       </div>
 
-      {/* Stat strip — 4 sütun */}
+      {/* Stat strip — 4 columns */}
       <div className="grid grid-cols-4 gap-2 mb-3">
         <Stat
-          label="Kat"
+          label={t('panel.floors')}
           value={effectiveFloors ?? '?'}
           hint={
-            manualFloors != null ? 'manuel'
-            : building.floors ? 'OSM'
-            : 'bilgi yok'
+            manualFloors != null ? t('panel.hint.manual')
+            : building.floors ? t('panel.hint.osm')
+            : t('panel.hint.unknown')
           }
         />
         <Stat
-          label="Yükseklik"
+          label={t('panel.height')}
           value={
             building.height ? `${Math.round(building.height)}m`
             : effectiveFloors ? `${Math.round(heightFromFloors(effectiveFloors))}m`
             : '?'
           }
           hint={
-            building.height ? 'OSM'
-            : effectiveFloors ? `${effectiveFloors} kat × 3m`
-            : 'kat girilmedi'
+            building.height ? t('panel.hint.osm')
+            : effectiveFloors ? t('panel.hint.derived', { n: effectiveFloors })
+            : t('panel.hint.noFloors')
           }
         />
         <Stat
-          label="Vs30"
+          label={t('panel.vs30')}
           value={vs30 ? `${Math.round(vs30)}` : '?'}
-          hint={vs30 ? vs30Class(vs30).split('·')[0].trim() : 'sorgulanıyor'}
+          hint={vs30 ? vs30Code(vs30) : t('panel.hint.querying')}
         />
         <Stat
-          label="T₀"
+          label={t('panel.t0')}
           value={t0Resolved ? `${t0Resolved.value.toFixed(2)}s` : '?'}
-          hint={t0Resolved?.label || 'tahmin yok'}
+          hint={
+            t0Resolved
+              ? t(t0Resolved.labelKey, t0Resolved.labelParams)
+              : t('panel.hint.noEstimate')
+          }
           hintColor={t0Resolved ? sourceColor(t0Resolved.source) : '#888780'}
         />
       </div>
 
-      {/* T₀ override + sistem seçimi */}
+      {/* T₀ override + system selection */}
       <div className="flex items-center gap-3 text-[11px]">
         <label className="flex items-center gap-2">
-          <span className="text-muted">Kat sayısı:</span>
+          <span className="text-muted">{t('panel.floorCount')}</span>
           <input
             type="number"
             step="1"
@@ -101,7 +110,7 @@ export default function BuildingPanel({
           />
         </label>
         <label className="flex items-center gap-2">
-          <span className="text-muted">Manuel T₀ (sn):</span>
+          <span className="text-muted">{t('panel.manualT0')}</span>
           <input
             type="number"
             step="0.05"
@@ -116,21 +125,20 @@ export default function BuildingPanel({
           />
         </label>
         <label className="flex items-center gap-2">
-          <span className="text-muted">Sistem:</span>
+          <span className="text-muted">{t('panel.system')}</span>
           <select
             value={system}
             onChange={(e) => onSystemChange(e.target.value)}
             className="px-1.5 py-0.5 border border-hair bg-white text-charcoal text-[11px] focus:outline-none focus:border-red"
           >
-            <option value="concrete">Betonarme</option>
-            <option value="steel">Çelik</option>
-            <option value="masonry">Yığma</option>
-            <option value="composite">Karma</option>
+            {SYSTEMS.map((key) => (
+              <option key={key} value={key}>{t(`system.${key}`)}</option>
+            ))}
           </select>
         </label>
         {building.osmId === null && (
           <span className="ml-auto text-[10px] text-amber italic">
-            sensör ölçümü · 7.51 Hz
+            {t('panel.sensorNote')}
           </span>
         )}
       </div>

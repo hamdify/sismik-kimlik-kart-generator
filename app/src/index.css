@@ -4,13 +4,19 @@
 
 html, body, #root { height: 100%; margin: 0; }
 
-/* Leaflet harita container'ı için minimum yükseklik */
+/* Minimum height for the Leaflet map container */
 .leaflet-container {
   background: #ECE2D0;
   font-family: 'Inter', system-ui, sans-serif;
 }
 
-/* Bina poligonları hover efekti */
+/* Muted basemap — desaturates the OSM tiles so the map stays
+   consistent with the paper palette of the card. */
+.basemap-muted {
+  filter: grayscale(0.9) brightness(1.06) contrast(0.9) sepia(0.12);
+}
+
+/* Building polygon hover state */
 .building-hover {
   fill-opacity: 0.4;
   stroke-width: 2;
@@ -23,7 +29,7 @@ html, body, #root { height: 100%; margin: 0; }
   stroke-width: 2.5;
 }
 
-/* ====== PDF / Yazdırma ====== */
+/* ====== PDF / print ====== */
 .print-sheet { display: none; }
 
 @media print {
@@ -35,6 +41,6 @@ html, body, #root { height: 100%; margin: 0; }
   }
   @page { size: A4 portrait; margin: 12mm; }
   html, body, #root { height: auto; background: #fff; }
-  /* Renkleri baskıda koru */
+  /* Keep colours when printing */
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

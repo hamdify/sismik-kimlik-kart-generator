@@ -1,26 +1,28 @@
 import {
   polarXY,
   vs30Color,
-  vs30Class,
+  vs30Code,
   RESO_WIN,
   MAX_DIST_KM,
 } from '../lib/encoding.js';
+import { useI18n } from '../lib/i18n.jsx';
 
-// Kart layout sabitleri
+// Card layout constants
 const CX = 240;
 const CY = 295;
 const R_VS30 = [20, 38];
 const R_RESO = [46, 72];
 const R_FIELD = [95, 200];
 
-// Periyot ekseni üst sınırı — varsayılan 1.5s, ama olaylar/T₀ aşarsa genişler
+// Upper bound of the period axis — 1.5s by default, widened when
+// the events or T₀ go past it
 function computeTMax(events, t0) {
   const maxEvent = events.reduce((m, e) => Math.max(m, e.site_period || 0), 0);
   const raw = Math.max(1.5, t0 + RESO_WIN, maxEvent);
-  return Math.ceil(raw / 0.5) * 0.5;   // 0.5'in katına yuvarla
+  return Math.ceil(raw / 0.5) * 0.5;   // round up to a multiple of 0.5
 }
 
-// 0..tMax arası 0.5 adımlı tick listesi
+// Tick list from 0 to tMax in 0.5 steps
 function axisTicks(tMax) {
   const ticks = [];
   for (let T = 0; T <= tMax + 1e-9; T += 0.5) ticks.push(+T.toFixed(1));
@@ -62,59 +64,53 @@ export default function Card({ building, vs30, events, onEventClick }) {
   );
 }
 
-// OSM building etiketini okunur Türkçe karşılığına çevir
-// 'yes' / boş gibi jenerik değerleri gizler
-function buildingTypeLabel(type) {
+// Readable label for the OSM building tag.
+// Generic values such as 'yes' or an empty tag are hidden, and any
+// tag without a dictionary entry falls back to the raw value.
+const BUILDING_TYPES = [
+  'residential', 'apartments', 'house', 'commercial', 'office',
+  'retail', 'industrial', 'school', 'hospital', 'public',
+  'church', 'mosque', 'hotel', 'garage', 'warehouse',
+];
+
+function buildingTypeLabel(type, t) {
   if (!type || type === 'yes') return null;
-  const map = {
-    residential: 'konut',
-    apartments: 'apartman',
-    house: 'müstakil ev',
-    commercial: 'ticari',
-    office: 'ofis',
-    retail: 'perakende',
-    industrial: 'endüstriyel',
-    school: 'okul',
-    hospital: 'hastane',
-    public: 'kamu',
-    church: 'ibadethane',
-    mosque: 'cami',
-    hotel: 'otel',
-    garage: 'garaj',
-    warehouse: 'depo',
-  };
-  return map[type] || type;
+  return BUILDING_TYPES.includes(type) ? t(`btype.${type}`) : type;
 }
 
 // ============================================================
 // HEADER
 // ============================================================
 function Header({ building, vs30, t0, nMatches }) {
-  const risk = nMatches >= 3 ? 'Yüksek' : nMatches >= 1 ? 'Orta' : 'Düşük';
+  const { t } = useI18n();
+  const risk =
+    nMatches >= 3 ? t('card.risk.high')
+    : nMatches >= 1 ? t('card.risk.medium')
+    : t('card.risk.low');
   const subLine = [
     `${building.centroid[0].toFixed(4)}°N ${building.centroid[1].toFixed(4)}°E`,
-    building.floors ? `${building.floors} kat` : null,
-    buildingTypeLabel(building.buildingType),
+    building.floors ? t('card.floors', { n: building.floors }) : null,
+    buildingTypeLabel(building.buildingType, t),
   ].filter(Boolean).join(' · ');
 
   return (
     <g>
       <text x="40" y="12" className="card-title">
-        SİSMİK KİMLİK · {building.name || 'YAPI'}
+        {t('card.brand')} · {building.name || t('card.unnamed')}
       </text>
       <text x="40" y="30" className="card-sub">{subLine}</text>
 
-      <text x="40" y="60" className="card-sub">T₀</text>
+      <text x="40" y="60" className="card-sub">{t('card.t0')}</text>
       <text x="62" y="60" className="card-title">{t0.toFixed(2)} s</text>
 
-      <text x="152" y="60" className="card-sub">Vs30</text>
+      <text x="152" y="60" className="card-sub">{t('card.vs30')}</text>
       <text x="186" y="60" className="card-title">
-        {Math.round(vs30)} · {vs30Class(vs30)}
+        {Math.round(vs30)} · {vs30Code(vs30)} · {t(`vs30.${vs30Code(vs30)}`)}
       </text>
 
-      <text x="338" y="60" className="card-sub">Rezonans riski</text>
+      <text x="338" y="60" className="card-sub">{t('card.riskLabel')}</text>
       <text x="427" y="60" className="card-title">
-        {risk} · {nMatches} eşleşme
+        {risk} · {t('card.matches', { n: nMatches })}
       </text>
 
       <line x1="40" y1="72" x2="640" y2="72" stroke="#888780" strokeWidth="0.5" opacity="0.5" />
@@ -128,7 +124,7 @@ function Header({ building, vs30, t0, nMatches }) {
 }
 
 // ============================================================
-// MERKEZİ PORTRAIT
+// CENTRAL PORTRAIT
 // ============================================================
 function Portrait({ building, vs30, events, onEventClick, tMax }) {
   const t0 = building.t0;
@@ -144,11 +140,11 @@ function Portrait({ building, vs30, events, onEventClick, tMax }) {
   const vsThick = R_VS30[1] - R_VS30[0];
   const vsMid = (R_VS30[0] + R_VS30[1]) / 2;
 
-  // Rezonans ring
+  // Resonance ring
   const rsThick = R_RESO[1] - R_RESO[0];
   const rsMid = (R_RESO[0] + R_RESO[1]) / 2;
 
-  // Rezonans yayı (T0 ± RESO_WIN)
+  // Resonance arc (T0 ± RESO_WIN)
   const aLo = ((t0 - RESO_WIN) / tMax) * 360;
   const aHi = ((t0 + RESO_WIN) / tMax) * 360;
   const [sx, sy] = polarXY(aLo % 360, rsMid, CX, CY);
@@ -156,12 +152,12 @@ function Portrait({ building, vs30, events, onEventClick, tMax }) {
   const span = (aHi - aLo + 360) % 360;
   const largeArc = span > 180 ? 1 : 0;
 
-  // T0 ibresi
+  // T0 needle
   const t0Angle = (t0 / tMax) * 360;
   const [nxIn, nyIn] = polarXY(t0Angle, R_RESO[0] - 4, CX, CY);
   const [nxOut, nyOut] = polarXY(t0Angle, R_RESO[1] + 4, CX, CY);
 
-  // Rezonans kaması — yayı deprem alanına kadar uzat (içindeki node'ları kapsasın)
+  // Resonance wedge — extended into the event field so it covers the nodes inside it
   const wIn = R_RESO[1];
   const wOut = R_FIELD[1]-10;
   const [w1x, w1y] = polarXY(aLo % 360, wOut, CX, CY);
@@ -174,7 +170,7 @@ function Portrait({ building, vs30, events, onEventClick, tMax }) {
 
   return (
     <g>
-      {/* Rezonans kaması — alanın derinine uzanan düşük opaklıklı yay */}
+      {/* Resonance wedge — low opacity arc reaching into the field */}
       <path d={wedgePath} fill="#E24B4A" opacity="0.08" stroke="none" />
 
       {/* Distance grid */}
@@ -189,25 +185,25 @@ function Portrait({ building, vs30, events, onEventClick, tMax }) {
         </g>
       ))}
 
-      {/* Vs30 halkası */}
+      {/* Vs30 ring */}
       <circle cx={CX} cy={CY} r={vsMid} fill="none"
               stroke={vs30Color(vs30)} strokeWidth={vsThick} opacity="0.45" />
 
-      {/* Rezonans bandı base */}
+      {/* Resonance band base */}
       <circle cx={CX} cy={CY} r={rsMid} fill="none"
               stroke="#888780" strokeWidth={rsThick} opacity="0.22" />
 
-      {/* Rezonans hot yayı */}
+      {/* Resonance hot arc */}
       <path
         d={`M ${sx} ${sy} A ${rsMid} ${rsMid} 0 ${largeArc} 1 ${ex} ${ey}`}
         fill="none" stroke="#E24B4A" strokeWidth={rsThick} opacity="0.58"
       />
 
-      {/* T₀ ibresi */}
+      {/* T₀ needle */}
       <line x1={nxIn} y1={nyIn} x2={nxOut} y2={nyOut}
             stroke="#791F1F" strokeWidth="2.5" strokeLinecap="round" />
 
-      {/* Periyot ticks (dinamik eksen) */}
+      {/* Period ticks (dynamic axis) */}
       {axisTicks(tMax).map((T) => {
         const ang = (T / tMax) * 360;
         const [tInX, tInY] = polarXY(ang, R_RESO[1] + 1, CX, CY);
@@ -228,10 +224,10 @@ function Portrait({ building, vs30, events, onEventClick, tMax }) {
         );
       })}
 
-      {/* Bina merkez — küçük 2D plan görüntüsü */}
+      {/* Building centre — small 2D plan */}
       <BuildingPlan building={building} />
 
-      {/* Deprem nodları */}
+      {/* Earthquake nodes */}
       {events.map((ev, idx) => (
         <EarthquakeNode
           key={`${ev.tarih_saat}-${idx}`}
@@ -249,11 +245,11 @@ function Portrait({ building, vs30, events, onEventClick, tMax }) {
 }
 
 // ============================================================
-// BİNA 2D PLAN (OSM poligon küçültülmüş)
+// BUILDING 2D PLAN (OSM polygon, scaled down)
 // ============================================================
 function BuildingPlan({ building }) {
   if (!building.polygon || building.polygon.length < 3) {
-    // Pilot bina için fallback — basit kare
+    // Fallback for the pilot building — a simple square
     return (
       <g>
         <circle cx={CX} cy={CY} r="12" fill="#2C2C2A" />
@@ -263,20 +259,20 @@ function BuildingPlan({ building }) {
     );
   }
 
-  // Poligon centroidi
+  // Polygon centroid
   const polygon = building.polygon;
   const latMean = polygon.reduce((s, p) => s + p[0], 0) / polygon.length;
   const lonMean = polygon.reduce((s, p) => s + p[1], 0) / polygon.length;
 
-  // Lat/lon → relative metre dönüşümü (centroide göre)
+  // Lat/lon → relative metres (against the centroid)
   const mPerLat = 111320;
   const mPerLon = 111320 * Math.cos((latMean * Math.PI) / 180);
   const points = polygon.map(([lat, lon]) => [
     (lon - lonMean) * mPerLon,
-    -(lat - latMean) * mPerLat,  // SVG Y aşağı
+    -(lat - latMean) * mPerLat,  // SVG Y points down
   ]);
 
-  // Bounding box ve ölçek (15 px max yarıçap, plan içine sığar)
+  // Bounding box and scale (15 px max radius so the plan fits)
   const maxAbs = Math.max(...points.flat().map(Math.abs));
   const targetRadius = 13;
   const scale = maxAbs > 0 ? targetRadius / maxAbs : 1;
@@ -296,7 +292,7 @@ function BuildingPlan({ building }) {
 }
 
 // ============================================================
-// DEPREM NODU
+// EARTHQUAKE NODE
 // ============================================================
 function EarthquakeNode({ event, onClick, tMax }) {
   const angle = (event.site_period / tMax) * 360;
@@ -310,10 +306,10 @@ function EarthquakeNode({ event, onClick, tMax }) {
 
   return (
     <g opacity={op} className="cursor-pointer" onClick={onClick}>
-      {/* Tıklama alanı genişletici */}
+      {/* Larger hit area */}
       <circle cx={x} cy={y} r={coreR + 8} fill="transparent" />
 
-      {/* Rezonans halo */}
+      {/* Resonance halo */}
        {event.resonance_match && (
         <>
           <circle cx={x} cy={y} r={coreR * 2.6} fill="#E24B4A" opacity="0.05" />
@@ -321,10 +317,10 @@ function EarthquakeNode({ event, onClick, tMax }) {
         </>
       )} 
 
-      {/* Çekirdek */}
+      {/* Core */}
       <circle cx={x} cy={y} r={coreR} fill={color} />
 
-      {/* Derinlik halkaları */}
+      {/* Depth rings */}
       {Array.from({ length: event.depth_rings }, (_, i) => (
         <circle
           key={i}
@@ -338,22 +334,23 @@ function EarthquakeNode({ event, onClick, tMax }) {
 }
 
 // ============================================================
-// ANNOTATIONS (sağ kenar etiketleri + legend)
+// ANNOTATIONS (right-hand labels + legend)
 // ============================================================
 function Annotations({ building, vs30, t0, tMax }) {
+  const { t } = useI18n();
   return (
     <g>
-      {/* Bina */}
-      <text x="490" y="120" className="ann-title">Bina</text>
+      {/* Building */}
+      <text x="490" y="120" className="ann-title">{t('card.ann.building')}</text>
       <text x="490" y="136" className="ann-body">T₀ = {t0.toFixed(2)} s</text>
       <line x1="490" y1="151" x2="640" y2="151" stroke="#888780" strokeWidth="0.5" opacity="0.3" />
 
-      {/* Zemin */}
-      <text x="490" y="175" className="ann-title">Zemin halkası</text>
+      {/* Soil */}
+      <text x="490" y="175" className="ann-title">{t('card.ann.soil')}</text>
       <text x="490" y="191" className="ann-body">
-        Vs30 = {Math.round(vs30)} m/s · {vs30Class(vs30)}
+        Vs30 = {Math.round(vs30)} m/s · {vs30Code(vs30)} · {t(`vs30.${vs30Code(vs30)}`)}
       </text>
-      {/* Vs30 sınıf renk ölçeği — kaya(yeşil) → çok yumuşak(kırmızı) */}
+      {/* Vs30 class colour scale — rock (green) → very soft (red) */}
       {[
         { c: '#3B6D11', code: 'ZA' },
         { c: '#97C459', code: 'ZB' },
@@ -371,15 +368,15 @@ function Annotations({ building, vs30, t0, tMax }) {
       <line x1="490" y1="224" x2="640" y2="224" stroke="#888780" strokeWidth="0.5" opacity="0.3" />
 
 
-      {/* Rezonans bandı */}
-      <text x="490" y="245" className="ann-title">Rezonans bandı</text>
+      {/* Resonance band */}
+      <text x="490" y="245" className="ann-title">{t('card.ann.resonance')}</text>
       <text x="490" y="261" className="ann-body">
-        Açı = periyot · ±{RESO_WIN}s
+        {t('card.ann.angle', { w: RESO_WIN })}
       </text>
       <line x1="490" y1="276" x2="640" y2="276" stroke="#888780" strokeWidth="0.5" opacity="0.3" />
 
-      {/* Büyüklük */}
-      <text x="490" y="296" className="ann-title">Büyüklük</text>
+      {/* Magnitude */}
+      <text x="490" y="296" className="ann-title">{t('card.ann.magnitude')}</text>
       <circle cx="497" cy="315" r="3" fill="#EF9F27" />
       <text x="508" y="319" className="ann-body">Mw 2–3</text>
       <circle cx="560" cy="315" r="5" fill="#D85A30" />
@@ -388,8 +385,8 @@ function Annotations({ building, vs30, t0, tMax }) {
       <text x="623" y="319" className="ann-body">4+</text>
       <line x1="490" y1="334" x2="640" y2="334" stroke="#888780" strokeWidth="0.5" opacity="0.3" />
 
-      {/* Derinlik — halka sayısı sığlıkla artar (0/1/2/3) */}
-      <text x="490" y="354" className="ann-title">Derinlik halkaları (km)</text>
+      {/* Depth — ring count grows as the event gets shallower (0/1/2/3) */}
+      <text x="490" y="354" className="ann-title">{t('card.ann.depth')}</text>
       {[
         { x: 500, rings: 0, label: '>50' },
         { x: 545, rings: 1, label: '25–50' },
@@ -408,14 +405,14 @@ function Annotations({ building, vs30, t0, tMax }) {
       <line x1="490" y1="415" x2="640" y2="415" stroke="#888780" strokeWidth="0.5" opacity="0.3" />
 
 
-      {/* Zaman */}
-      <text x="490" y="439" className="ann-title">Zaman solgunluğu</text>
+      {/* Time */}
+      <text x="490" y="439" className="ann-title">{t('card.ann.fade')}</text>
       <circle cx="498" cy="456" r="5" fill="#D85A30" />
-      <text x="510" y="460" className="ann-body">son</text>
+      <text x="510" y="460" className="ann-body">{t('card.ann.recent')}</text>
       <circle cx="552" cy="456" r="5" fill="#D85A30" opacity="0.55" />
-      <text x="564" y="460" className="ann-body">1 yıl</text>
+      <text x="564" y="460" className="ann-body">{t('card.ann.oneYear')}</text>
       <circle cx="605" cy="456" r="5" fill="#D85A30" opacity="0.22" />
-      <text x="618" y="460" className="ann-body">eski</text>
+      <text x="618" y="460" className="ann-body">{t('card.ann.old')}</text>
 
       <style>{`
         .ann-title { fill: #2C2C2A; font: 500 13px Cambria, Georgia, serif; }
@@ -426,9 +423,10 @@ function Annotations({ building, vs30, t0, tMax }) {
 }
 
 // ============================================================
-// SPEKTRAL OVERLAY STRİP — kart altı, full width
+// SPECTRAL OVERLAY STRIP — bottom of the card, full width
 // ============================================================
 function SpectralStrip({ events, t0, tMax }) {
+  const { t } = useI18n();
   const x0 = 60, x1 = 620;
   const yTop = 520, yBot = 600;
   const h = yBot - yTop;
@@ -436,11 +434,11 @@ function SpectralStrip({ events, t0, tMax }) {
 
   const tToX = (T) => x0 + (T / tMax) * width;
 
-  // Tehlike bandı
+  // Hazard band
   const xLo = tToX(Math.max(0, t0 - RESO_WIN));
   const xHi = tToX(Math.min(tMax, t0 + RESO_WIN));
 
-  // İlk 18 olay
+  // Top 18 events
   const topEvents = [...events]
     .sort((a, b) => b.impact - a.impact)
     .slice(0, 18);
@@ -460,16 +458,16 @@ function SpectralStrip({ events, t0, tMax }) {
 
   return (
     <g>
-      <text x="40" y="500" className="strip-title">Tepki spektrumu eşleşmesi</text>
+      <text x="40" y="500" className="strip-title">{t('card.strip.title')}</text>
       <text x="220" y="500" className="strip-sub">
-        yer hareketi spektrumlarının T₀ ile çakışması
+        {t('card.strip.sub')}
       </text>
 
-      {/* Tehlike bandı */}
+      {/* Hazard band */}
       <rect x={xLo} y={yTop} width={xHi - xLo} height={h}
             fill="#E24B4A" opacity="0.07" />
 
-      {/* Eğriler */}
+      {/* Curves */}
       {curves.map((c, idx) => {
         const points = [];
         for (let i = 0; i <= 60; i++) {
@@ -493,12 +491,12 @@ function SpectralStrip({ events, t0, tMax }) {
         );
       })}
 
-      {/* T₀ dikey çizgi */}
+      {/* T₀ vertical line */}
       <line x1={xT0} y1={yTop} x2={xT0} y2={yBot}
             stroke="#A32D2D" strokeWidth="2" />
       <text x={xT0} y={yTop - 4} className="strip-title" textAnchor="middle">T₀</text>
 
-      {/* Periyot ekseni */}
+      {/* Period axis */}
       <line x1={x0} y1={yBot} x2={x1} y2={yBot}
             stroke="#888780" strokeWidth="0.5" />
       {axisTicks(tMax).map((T) => {

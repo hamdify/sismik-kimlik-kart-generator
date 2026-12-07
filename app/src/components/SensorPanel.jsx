@@ -5,11 +5,19 @@ import {
   analyzeVibration,
 } from '../lib/sensorPipeline.js';
 import SpectrumChart from './SpectrumChart.jsx';
+import { useI18n } from '../lib/i18n.jsx';
 
 const WEB_SERIAL = typeof navigator !== 'undefined' && 'serial' in navigator;
 
+// Errors thrown by the pipeline carry a code, translated here
+const ERROR_KEYS = {
+  ERR_TOO_FEW_SAMPLES: 'sensor.err.tooFewSamples',
+};
+
 export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResult }) {
+  const { t } = useI18n();
   const [result, setResult] = useState(null);
+  // Errors are stored as { key, params } so they follow the active language
   const [error, setError] = useState(null);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -17,7 +25,12 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
   const fileRef = useRef(null);
   const stopRef = useRef(false);
 
-  // ---- CSV yükleme ----
+  function pipelineError(err, fallbackKey) {
+    const key = ERROR_KEYS[err?.message];
+    return key ? { key } : { key: fallbackKey };
+  }
+
+  // ---- CSV upload ----
   async function handleFile(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -26,19 +39,19 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
       const text = await file.text();
       const samples = parseSensorCsv(text);
       const res = analyzeVibration(samples);
-      const tagged = { ...res, src: `CSV · ${file.name}` };
+      const tagged = { ...res, srcKey: 'sensor.srcCsv', srcParams: { name: file.name } };
       setResult(tagged);
       onResult?.(tagged);
     } catch (err) {
-      setError(err.message || 'CSV işlenemedi');
+      setError(pipelineError(err, 'sensor.err.csv'));
       setResult(null);
     }
   }
 
-  // ---- Canlı Web Serial ölçümü ----
+  // ---- Live Web Serial measurement ----
   async function startLive() {
     if (!WEB_SERIAL) {
-      setError('Web Serial bu tarayıcıda yok — Chrome/Edge kullan veya CSV yükle');
+      setError({ key: 'sensor.err.noSerial' });
       return;
     }
     setError(null);
@@ -49,7 +62,7 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
       port = await navigator.serial.requestPort();
       await port.open({ baudRate: 115200 });
     } catch (err) {
-      setError('Seri port açılamadı: ' + (err.message || err));
+      setError({ key: 'sensor.err.port', params: { msg: err.message || err } });
       return;
     }
 
@@ -74,7 +87,7 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
         setElapsed(((Date.now() - t0) / 1000).toFixed(0));
       }
     } catch (err) {
-      setError('Okuma hatası: ' + (err.message || err));
+      setError({ key: 'sensor.err.read', params: { msg: err.message || err } });
     } finally {
       try { await reader.cancel(); } catch {}
       try { reader.releaseLock(); } catch {}
@@ -82,15 +95,15 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
       setRecording(false);
     }
 
-    // Topladığımız satırları analiz et
+    // Analyse the collected lines
     try {
       const samples = parseSerialLines(lines);
       const res = analyzeVibration(samples);
-      const tagged = { ...res, src: `canlı · ${lines.length} satır` };
+      const tagged = { ...res, srcKey: 'sensor.srcLive', srcParams: { n: lines.length } };
       setResult(tagged);
       onResult?.(tagged);
     } catch (err) {
-      setError(err.message || 'Canlı veri işlenemedi');
+      setError(pipelineError(err, 'sensor.err.live'));
     }
   }
 
@@ -105,14 +118,14 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
     <div className="bg-paper border-b border-hair px-5 py-4">
       <div className="flex items-center justify-between mb-2">
         <div className="text-[10px] tracking-[0.2em] font-semibold text-red">
-          SENSÖR ÖLÇÜMÜ · T₀ HESAPLA
+          {t('sensor.title')}
         </div>
         {measuredT0 != null && (
           <button
             onClick={onClear}
             className="text-[10px] text-hint hover:text-charcoal underline"
           >
-            ölçümü temizle
+            {t('sensor.clear')}
           </button>
         )}
       </div>
@@ -122,7 +135,7 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
           onClick={() => fileRef.current?.click()}
           className="px-3 py-1.5 text-[11px] border border-hair bg-white text-charcoal hover:border-red"
         >
-          CSV yükle
+          {t('sensor.uploadCsv')}
         </button>
         <input
           ref={fileRef}
@@ -136,47 +149,51 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
           <button
             onClick={startLive}
             disabled={!WEB_SERIAL}
-            title={WEB_SERIAL ? 'Arduino seri portundan canlı ölçüm' : 'Web Serial desteklenmiyor (Chrome/Edge gerekir)'}
+            title={WEB_SERIAL ? t('sensor.liveTitle') : t('sensor.noSerialTitle')}
             className="px-3 py-1.5 text-[11px] border border-hair bg-white text-charcoal hover:border-red disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            ● Canlı ölçüm başlat
+            {t('sensor.startLive')}
           </button>
         ) : (
           <button
             onClick={stopLive}
             className="px-3 py-1.5 text-[11px] border border-red bg-red text-cream"
           >
-            ■ Durdur · {elapsed}s / {sampleCount} satır
+            {t('sensor.stop', { s: elapsed, n: sampleCount })}
           </button>
         )}
       </div>
 
       {error && (
-        <div className="text-[11px] text-red italic mb-2">{error}</div>
+        <div className="text-[11px] text-red italic mb-2">
+          {t(error.key, error.params)}
+        </div>
       )}
 
       {result && (
         <div className="border border-hair bg-white px-3 py-2.5">
           <div className="flex items-baseline justify-between mb-2">
-            <div className="text-[10px] tracking-wide text-muted uppercase">{result.src}</div>
+            <div className="text-[10px] tracking-wide text-muted uppercase">
+              {t(result.srcKey, result.srcParams)}
+            </div>
             <div className="text-[10px] text-hint">
-              {result.fs} Hz · {result.durationS}s · {result.samples} örnek
+              {result.fs} Hz · {result.durationS}s · {t('sensor.samples', { n: result.samples })}
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 mb-2">
-            <Metric label="Baskın frekans" value={result.dominantFreqHz ? `${result.dominantFreqHz} Hz` : '—'} />
-            <Metric label="Periyot (T₀)" value={result.periodS ? `${result.periodS} s` : '—'} />
-            <Metric label="Çözünürlük" value={`${result.freqResHz} Hz`} />
+            <Metric label={t('sensor.dominantFreq')} value={result.dominantFreqHz ? `${result.dominantFreqHz} Hz` : '—'} />
+            <Metric label={t('sensor.period')} value={result.periodS ? `${result.periodS} s` : '—'} />
+            <Metric label={t('sensor.resolution')} value={`${result.freqResHz} Hz`} />
           </div>
 
-          {/* Spektrum mini grafik */}
+          {/* Mini spectrum chart */}
           {result.spectrum && <SpectrumChart data={result.spectrum} peaks={result.peaks} />}
 
-          {/* Tepe listesi — tıklayınca o periyodu T₀ yap */}
+          {/* Peak list — clicking one sets it as T₀ */}
           <div className="mt-2">
             <div className="text-[9px] tracking-wider font-semibold text-muted uppercase mb-1">
-              Tespit edilen tepeler (tıkla → T₀ seç)
+              {t('sensor.peaks')}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {result.peaks.map((p, i) => {
@@ -207,7 +224,9 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
                   : 'border-red bg-red text-cream hover:opacity-90'
               }`}
             >
-              {usingThis ? '✓ Baskın T₀ kullanılıyor' : `Baskın T₀ = ${result.periodS}s olarak kullan`}
+              {usingThis
+                ? t('sensor.usingDominant')
+                : t('sensor.useDominant', { v: result.periodS })}
             </button>
           )}
         </div>
@@ -215,7 +234,7 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
 
       {!WEB_SERIAL && (
         <div className="text-[10px] text-hint italic mt-2">
-          Canlı ölçüm için Chrome/Edge gerekir. Sketch'i paylaştığında seri parser'ı ona göre ayarlanacak.
+          {t('sensor.noSerialNote')}
         </div>
       )}
     </div>
@@ -230,4 +249,3 @@ function Metric({ label, value }) {
     </div>
   );
 }
-

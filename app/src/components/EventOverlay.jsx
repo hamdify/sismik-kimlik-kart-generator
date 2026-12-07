@@ -1,8 +1,15 @@
 import { useEffect } from 'react';
-import { haversineKm } from '../lib/encoding.js';
+import { useI18n } from '../lib/i18n.jsx';
+
+const DIRECTION_KEYS = [
+  'dir.n', 'dir.ne', 'dir.e', 'dir.se',
+  'dir.s', 'dir.sw', 'dir.w', 'dir.nw',
+];
 
 export default function EventOverlay({ event, building, onClose }) {
-  // ESC ile kapama
+  const { t, locale } = useI18n();
+
+  // Close with ESC
   useEffect(() => {
     const handleKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', handleKey);
@@ -10,17 +17,17 @@ export default function EventOverlay({ event, building, onClose }) {
   }, [onClose]);
 
   const dt = new Date(event.tarih_saat);
-  const dateStr = dt.toLocaleString('tr-TR', {
+  const dateStr = dt.toLocaleString(locale, {
     year: 'numeric', month: 'long', day: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
 
-  // Bina-merkezli azimut hesabı
+  // Building-centred bearing
   const bearing = computeBearing(
     building.centroid[0], building.centroid[1],
     event.enlem, event.boylam
   );
-  const direction = bearingToDirection(bearing);
+  const direction = t(DIRECTION_KEYS[Math.round(bearing / 45) % 8]);
 
   return (
     <div
@@ -35,10 +42,10 @@ export default function EventOverlay({ event, building, onClose }) {
         <div className="border-b border-hair px-5 py-4 flex justify-between items-start">
           <div>
             <div className="text-[10px] tracking-[0.2em] font-semibold text-red mb-1">
-              DEPREM OLAYI
+              {t('event.title')}
             </div>
             <h3 className="text-xl font-serif text-charcoal leading-tight">
-              {event.yer || 'Konum belirtilmemiş'}
+              {event.yer || t('event.unknownPlace')}
             </h3>
             {event.il && (
               <div className="text-[12px] text-muted mt-0.5">{event.il}</div>
@@ -47,7 +54,7 @@ export default function EventOverlay({ event, building, onClose }) {
           <button
             onClick={onClose}
             className="text-hint hover:text-charcoal text-2xl leading-none px-2"
-            aria-label="Kapat"
+            aria-label={t('event.close')}
           >
             ×
           </button>
@@ -55,7 +62,7 @@ export default function EventOverlay({ event, building, onClose }) {
 
         {/* Body */}
         <div className="px-5 py-4 space-y-4">
-          {/* Magnitüd — büyük ön plan */}
+          {/* Magnitude — large, up front */}
           <div className="flex items-baseline gap-3">
             <div
               className="text-5xl font-serif"
@@ -64,45 +71,48 @@ export default function EventOverlay({ event, building, onClose }) {
               {event.buyukluk.toFixed(1)}
             </div>
             <div className="text-sm text-muted italic">
-              {event.kaynak === 'afad' ? 'AFAD' : 'Kandilli'} ölçümü
+              {t('event.measuredBy', { src: event.kaynak === 'afad' ? 'AFAD' : 'Kandilli' })}
             </div>
             {event.resonance_match && (
               <div className="ml-auto px-2 py-1 bg-red text-cream text-[10px] tracking-wider font-semibold">
-                REZONANS
+                {t('event.resonance')}
               </div>
             )}
           </div>
 
           {/* Grid */}
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <Field label="Tarih" value={dateStr} />
-            <Field label="Derinlik" value={`${event.derinlik_km.toFixed(1)} km`} />
+            <Field label={t('event.date')} value={dateStr} />
+            <Field label={t('event.depth')} value={`${event.derinlik_km.toFixed(1)} km`} />
             <Field
-              label="Episantr"
+              label={t('event.epicenter')}
               value={`${event.enlem.toFixed(4)}°N ${event.boylam.toFixed(4)}°E`}
             />
             <Field
-              label="Binaya uzaklık"
+              label={t('event.distance')}
               value={`${event.distance_km.toFixed(1)} km · ${direction}`}
             />
             <Field
-              label="Tahmini baskın periyot"
+              label={t('event.sitePeriod')}
               value={`${event.site_period.toFixed(2)} s`}
-              hint={`Bina T₀ ile fark: ${Math.abs(event.site_period - (building.t0 ?? 0)).toFixed(2)}s`}
+              hint={t('event.periodGap', {
+                v: Math.abs(event.site_period - (building.t0 ?? 0)).toFixed(2),
+              })}
             />
             <Field
-              label="Etki skoru"
+              label={t('event.impact')}
               value={event.impact.toFixed(2)}
-              hint="büyüklük − mesafe − derinlik"
+              hint={t('event.impactHint')}
             />
           </div>
 
-          {/* Rezonans yorumu */}
+          {/* Resonance note */}
           {event.resonance_match && (
             <div className="border-t border-hair pt-3 text-[12px] text-charcoal italic">
-              Bu olayın baskın periyodu (~{event.site_period.toFixed(2)}s),
-              binanın doğal periyoduna (T₀ = {(building.t0 ?? 0).toFixed(2)}s)
-              yeterince yakın — bu yapı için rezonans riski taşıyan bir kayıt.
+              {t('event.resonanceNote', {
+                sp: event.site_period.toFixed(2),
+                t0: (building.t0 ?? 0).toFixed(2),
+              })}
             </div>
           )}
         </div>
@@ -131,10 +141,4 @@ function computeBearing(lat1, lon1, lat2, lon2) {
   const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
             Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
   return (toDeg(Math.atan2(y, x)) + 360) % 360;
-}
-
-function bearingToDirection(b) {
-  const dirs = ['kuzey', 'kuzeydoğu', 'doğu', 'güneydoğu',
-                'güney', 'güneybatı', 'batı', 'kuzeybatı'];
-  return dirs[Math.round(b / 45) % 8];
 }

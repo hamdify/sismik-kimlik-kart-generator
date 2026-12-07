@@ -9,8 +9,9 @@ import { loadSeismicData } from './lib/seismicData.js';
 import { loadVs30, lookupVs30 } from './lib/vs30Lookup.js';
 import { resolveT0 } from './lib/t0Resolver.js';
 import { prepareEvents } from './lib/encoding.js';
+import { useI18n, LANGS } from './lib/i18n.jsx';
 
-// Sergi default — pilot bina B-0421 Kadıköy
+// Exhibition default — pilot building B-0421 Kadıköy
 const PILOT_BUILDING = {
   osmId: null,
   centroid: [40.9818, 29.0288],
@@ -18,27 +19,28 @@ const PILOT_BUILDING = {
   floors: 12,
   height: 36,
   buildingType: 'residential',
-  name: 'B-0421 Kadıköy konut',
+  name: 'B-0421 Kadıköy',
   address: 'Kadıköy',
 };
 
 export default function App() {
+  const { t, lang, setLang } = useI18n();
   const [allEvents, setAllEvents] = useState(null);
   const [vs30Data, setVs30Data] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState(PILOT_BUILDING);
-  const [sensorT0, setSensorT0] = useState(0.72);  // Pilot için sabit
+  const [sensorT0, setSensorT0] = useState(0.72);  // fixed for the pilot building
   const [manualT0, setManualT0] = useState(null);
-  const [measuredT0, setMeasuredT0] = useState(null);  // arayüz sensör ölçümü
-  const [sensorResult, setSensorResult] = useState(null);  // PDF için titreşim grafiği
+  const [measuredT0, setMeasuredT0] = useState(null);  // measured through the UI
+  const [sensorResult, setSensorResult] = useState(null);  // vibration chart for the PDF
   const [manualFloors, setManualFloors] = useState(null);
   const [buildingName, setBuildingName] = useState(PILOT_BUILDING.name);
   const [buildingNo, setBuildingNo] = useState('B-0421');
   const [system, setSystem] = useState('concrete');
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [markedEvent, setMarkedEvent] = useState(null);  // haritada kalıcı episantr işareti
+  const [markedEvent, setMarkedEvent] = useState(null);  // persistent epicentre marker
   const [loading, setLoading] = useState(true);
 
-  // İlk yükleme: deprem verisi + Vs30 grid
+  // First load: earthquake catalogue + Vs30 grid
   useEffect(() => {
     Promise.all([loadSeismicData(), loadVs30()])
       .then(([events, vs30]) => {
@@ -52,31 +54,31 @@ export default function App() {
       });
   }, []);
 
-  // Seçilen binadan türeyenler
+  // Derived from the selected building
   const [lat, lon] = selectedBuilding.centroid;
   const vs30 = vs30Data ? lookupVs30(lat, lon, vs30Data) : null;
 
-  // Etkin kat sayısı — manuel giriş OSM verisini geçersiz kılar
+  // Effective floor count — manual entry overrides OSM
   const effectiveFloors = manualFloors ?? selectedBuilding.floors;
 
-  // Kart/PDF için zenginleştirilmiş bina objesi
+  // Enriched building object for the card / PDF
   const cardBuilding = {
     ...selectedBuilding,
-    name: buildingName || selectedBuilding.name || 'İsimsiz yapı',
+    name: buildingName || selectedBuilding.name || t('print.unnamed'),
     buildingNo,
     floors: effectiveFloors,
   };
 
   const t0Resolved = resolveT0({
-    measuredT0,  // arayüzden CSV/canlı ölçüm — en yüksek öncelik
-    sensorT0: selectedBuilding.osmId === null ? sensorT0 : null,  // Sadece pilot için sensör
+    measuredT0,  // CSV / live measurement from the UI — highest priority
+    sensorT0: selectedBuilding.osmId === null ? sensorT0 : null,  // pilot building only
     manualT0,
     osmFloors: effectiveFloors,
     osmHeight: selectedBuilding.height,
     system,
   });
 
-  // Kart için olayları hazırla
+  // Prepare events for the card
   const events = allEvents && vs30 && t0Resolved
     ? prepareEvents(allEvents, { lat, lon, t0_seconds: t0Resolved.value }, vs30)
     : [];
@@ -90,29 +92,52 @@ export default function App() {
       <header className="flex items-center justify-between px-6 py-3 border-b border-hair bg-paper z-20">
         <div>
           <div className="text-[10px] tracking-[0.2em] font-semibold text-red">
-            SİSMİK KİMLİK · İSTANBUL
+            {t('app.brand')}
           </div>
           <h1 className="text-xl font-serif text-charcoal">
-            Bina bazlı sismik analiz
+            {t('app.title')}
           </h1>
         </div>
         <div className="flex items-center gap-4">
           <div className="text-[11px] text-muted italic">
-            Faz 2 · OSM bina seçimi + canlı kart üretimi
+            {t('app.phase')}
           </div>
+
+          {/* Language switch */}
+          <div
+            className="flex border border-hair"
+            role="group"
+            aria-label={t('app.lang.aria')}
+          >
+            {LANGS.map((code) => (
+              <button
+                key={code}
+                onClick={() => setLang(code)}
+                aria-pressed={lang === code}
+                className={`px-2 py-1 text-[10px] font-semibold tracking-wider uppercase ${
+                  lang === code
+                    ? 'bg-red text-cream'
+                    : 'bg-white text-muted hover:text-charcoal'
+                }`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+
           <button
             onClick={() => window.print()}
             disabled={!canPrint}
             className="px-4 py-1.5 text-[11px] font-semibold tracking-wide border border-red bg-red text-cream hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            PDF / Yazdır
+            {t('app.print')}
           </button>
         </div>
       </header>
 
-      {/* Ana içerik: harita + panel + kart */}
+      {/* Main content: map + panel + card */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Sol — harita */}
+        {/* Left — map */}
         <div className="w-1/2 relative border-r border-hair">
           <MapPicker
             selectedBuilding={selectedBuilding}
@@ -131,7 +156,7 @@ export default function App() {
           />
         </div>
 
-        {/* Sağ — panel + kart */}
+        {/* Right — panel + card */}
         <div className="w-1/2 flex flex-col overflow-y-auto">
           <BuildingPanel
             building={selectedBuilding}
@@ -159,7 +184,7 @@ export default function App() {
 
           {loading ? (
             <div className="flex-1 flex items-center justify-center text-muted">
-              Yükleniyor...
+              {t('app.loading')}
             </div>
           ) : t0Resolved && vs30 ? (
             <Card
@@ -170,13 +195,13 @@ export default function App() {
             />
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted text-sm p-6 text-center">
-              Bir bina seç ve gerekli bilgileri doldurarak kartını üret.
+              {t('app.empty')}
             </div>
           )}
         </div>
       </div>
 
-      {/* Deprem nodu tıklama overlay'i */}
+      {/* Earthquake node click overlay */}
       {selectedEvent && (
         <EventOverlay
           event={selectedEvent}
@@ -186,7 +211,7 @@ export default function App() {
       )}
     </div>
 
-    {/* Yazdırma/PDF sayfası — sadece print'te görünür */}
+    {/* Print / PDF sheet — only visible when printing */}
     {canPrint && (
       <PrintSheet
         building={{ ...cardBuilding, t0: t0Resolved.value }}

@@ -1,26 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { queryBuildings, polygonAreaM2 } from '../lib/overpass.js';
+import { useI18n } from '../lib/i18n.jsx';
 
-// İstanbul sınırları
+// Istanbul bounds
 const ISTANBUL_BOUNDS = L.latLngBounds(
   [40.6, 27.5],
   [41.6, 30.0]
 );
 
-// Minimum zoom seviyesi — bina poligonu için
+// Minimum zoom level for a building polygon
 const MIN_BUILDING_ZOOM = 17;
 
 export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSelect }) {
+  const { t } = useI18n();
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
   const buildingLayerRef = useRef(null);
   const selectedLayerRef = useRef(null);
   const eventLayerRef = useRef(null);
-  const [status, setStatus] = useState('Bir binaya tıkla');
+  // Status is kept as an i18n key so it re-renders in the active language
+  const [statusKey, setStatusKey] = useState('map.click');
   const [zoomTooLow, setZoomTooLow] = useState(false);
 
-  // Harita kurulumu
+  // The map is built once, so keep a live reference to the translator
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  // Map setup
   useEffect(() => {
     if (mapInstance.current) return;
 
@@ -34,12 +41,14 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
       zoomControl: true,
     });
 
-    // CartoDB Positron — kart paletiyle tutarlı, sade
+    // OpenStreetMap standard tiles, no API key required.
+    // The `basemap-muted` class desaturates them so the map stays
+    // consistent with the paper palette of the card.
     L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       {
-        attribution: '© OpenStreetMap · © CARTO',
-        subdomains: 'abcd',
+        attribution: '© OpenStreetMap contributors',
+        className: 'basemap-muted',
         maxZoom: 19,
       }
     ).addTo(map);
@@ -59,27 +68,28 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
     };
   }, []);
 
-  // Harita tıklama → Overpass sorgu
+  // Map click → Overpass query
   async function handleMapClick(e) {
     const map = mapInstance.current;
     if (!map || map.getZoom() < MIN_BUILDING_ZOOM) {
-      setStatus('Bina seçmek için yakınlaştır (zoom ≥ 17)');
+      setStatusKey('map.zoomIn');
       return;
     }
 
-    setStatus('Yapılar sorgulanıyor...');
+    setStatusKey('map.querying');
 
     try {
       const buildings = await queryBuildings(e.latlng.lat, e.latlng.lng, 40);
 
       if (buildings.length === 0) {
-        // OSM'de bina yok — yine de noktayı seçilebilir kıl, kullanıcı katı elle girsin
-        onBuildingSelect(pointBuilding(e.latlng.lat, e.latlng.lng));
-        setStatus('OSM bina bulamadı — kat sayısını elle girebilirsin');
+        // No building in OSM — still make the point selectable so the
+        // user can type the floor count by hand
+        onBuildingSelect(pointBuilding(e.latlng.lat, e.latlng.lng, tRef.current));
+        setStatusKey('map.noBuilding');
         return;
       }
 
-      // Birden fazla bina varsa en yakını seç (centroid'e göre)
+      // With several buildings, pick the nearest one (by centroid)
       const sorted = buildings.sort((a, b) => {
         const da = distance(a.centroid, [e.latlng.lat, e.latlng.lng]);
         const db = distance(b.centroid, [e.latlng.lat, e.latlng.lng]);
@@ -90,16 +100,16 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
       picked.areaM2 = polygonAreaM2(picked.polygon);
 
       onBuildingSelect(picked);
-      setStatus('');
+      setStatusKey(null);
     } catch (err) {
       console.error(err);
-      // Overpass erişilemese de noktayı seçilebilir kıl
-      onBuildingSelect(pointBuilding(e.latlng.lat, e.latlng.lng));
-      setStatus('Overpass erişilemedi — kat sayısını elle girebilirsin');
+      // Keep the point selectable even when Overpass is unreachable
+      onBuildingSelect(pointBuilding(e.latlng.lat, e.latlng.lng, tRef.current));
+      setStatusKey('map.overpassFail');
     }
   }
 
-  // Seçilen binayı haritada işaretle
+  // Mark the selected building on the map
   useEffect(() => {
     const map = mapInstance.current;
     if (!map) return;
@@ -117,7 +127,7 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
       }).addTo(map);
       selectedLayerRef.current = layer;
     } else {
-      // Pilot bina poligon yoksa marker ile göster
+      // The pilot building has no polygon, show a marker instead
       const marker = L.circleMarker(selectedBuilding.centroid, {
         radius: 8,
         color: '#791F1F',
@@ -129,7 +139,7 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
     }
   }, [selectedBuilding]);
 
-  // Seçilen depremin episantrını haritada göster
+  // Show the epicentre of the selected earthquake
   useEffect(() => {
     const map = mapInstance.current;
     if (!map) return;
@@ -143,7 +153,7 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
     const epi = [markedEvent.enlem, markedEvent.boylam];
     const group = L.layerGroup();
 
-    // Bina → episantr bağlantı çizgisi
+    // Building → epicentre connector line
     L.polyline([selectedBuilding.centroid, epi], {
       color: markedEvent.node_color || '#D85A30',
       weight: 1,
@@ -151,7 +161,7 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
       opacity: 0.7,
     }).addTo(group);
 
-    // Episantr noktası
+    // Epicentre point
     const marker = L.circleMarker(epi, {
       radius: 6,
       color: '#3A2D1A',
@@ -168,14 +178,14 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
     group.addTo(map);
     eventLayerRef.current = group;
 
-    // Bina + episantr ikisini de kapsayacak şekilde görünümü ayarla
+    // Fit the view so both the building and the epicentre are visible
     try {
       map.fitBounds(L.latLngBounds([selectedBuilding.centroid, epi]).pad(0.3), {
         maxZoom: 13,
         animate: true,
       });
     } catch {
-      /* sınır dışıysa yoksay */
+      /* ignore when out of bounds */
     }
   }, [markedEvent]);
 
@@ -185,32 +195,32 @@ export default function MapPicker({ selectedBuilding, markedEvent, onBuildingSel
 
       {/* Status overlay */}
       <div className="absolute top-3 left-3 right-3 z-10 pointer-events-none">
-        {(zoomTooLow || status) && (
+        {(zoomTooLow || statusKey) && (
           <div className="inline-block bg-paper border border-hair px-3 py-1.5 text-xs text-charcoal shadow-sm">
-            {zoomTooLow ? 'Bina seçmek için yakınlaştır (zoom ≥ 17)' : status}
+            {zoomTooLow ? t('map.zoomIn') : t(statusKey)}
           </div>
         )}
       </div>
 
-      {/* Bilgi */}
+      {/* Info */}
       <div className="absolute bottom-3 left-3 z-10 bg-paper/95 border border-hair px-3 py-2 text-[10px] tracking-wide text-muted leading-relaxed pointer-events-none">
-        <div className="font-semibold text-red mb-1">İSTANBUL · OSM</div>
-        Bir binaya tıkla · kat & yükseklik OSM'den çekilir
+        <div className="font-semibold text-red mb-1">{t('map.infoTitle')}</div>
+        {t('map.infoHint')}
       </div>
     </div>
   );
 }
 
-// OSM binası bulunamadığında tıklanan noktadan minimal bina objesi üret
-function pointBuilding(lat, lon) {
+// Minimal building object built from the clicked point when OSM has none
+function pointBuilding(lat, lon, t) {
   return {
-    osmId: undefined,        // null = pilot/sensör, undefined = manuel nokta
+    osmId: undefined,        // null = pilot/sensor, undefined = manual point
     centroid: [lat, lon],
     polygon: null,
     floors: null,
     height: null,
     buildingType: 'yes',
-    name: 'Seçilen konum',
+    name: t('map.pickedPoint'),
     address: null,
   };
 }

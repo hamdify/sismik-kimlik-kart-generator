@@ -1,5 +1,5 @@
 // ============================================================
-// Deprem verisi yükleyici
+// Earthquake catalogue loader
 // combined_seismic.csv → JS object array
 // ============================================================
 
@@ -12,7 +12,7 @@ export async function loadSeismicData() {
 
   const url = `${import.meta.env.BASE_URL}data/combined_seismic.csv`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error('Deprem verisi yüklenemedi');
+  if (!response.ok) throw new Error('Failed to load the earthquake data');
   const csv = await response.text();
 
   const parsed = Papa.parse(csv, {
@@ -22,10 +22,10 @@ export async function loadSeismicData() {
   });
 
   if (parsed.errors.length > 0) {
-    console.warn('CSV parse uyarıları:', parsed.errors);
+    console.warn('CSV parse warnings:', parsed.errors);
   }
 
-  // Geçerli satırları filtrele
+  // Keep only valid rows
   cachedEvents = parsed.data.filter(
     (row) =>
       row.tarih_saat &&
