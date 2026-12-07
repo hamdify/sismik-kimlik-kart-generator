@@ -2,9 +2,70 @@
 // Overpass API integration
 // When the user clicks a location on the map, the building at that
 // point is fetched together with its polygon and tags.
+//
+// The main instance (overpass-api.de) is not reachable from every
+// network and its own usage policy discourages app traffic, so the
+// query is sent to the first endpoint that answers. Whichever one
+// works is remembered for the rest of the session, so only the first
+// click pays for the failover.
 // ============================================================
 
-const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_ENDPOINTS = [
+  'https://overpass.openstreetmap.fr/api/interpreter',
+  'https://maps.vk.com/osm/tools/overpass/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+];
+
+// A dead endpoint should not hold the click for long; the ones that
+// do answer come back in roughly one second.
+const ENDPOINT_TIMEOUT_MS = 9000;
+
+// Endpoint that answered last, tried first on the next click
+let preferredEndpoint = null;
+
+// Small cache so re-clicking the same building does not re-query.
+// The key rounds to ~11m, which is below the search radius.
+const cache = new Map();
+const CACHE_LIMIT = 60;
+
+/**
+ * Posts one query to a single endpoint and returns the parsed JSON.
+ * Throws when the endpoint times out, answers with an error status,
+ * or returns something that is not an Overpass JSON result (some
+ * mirrors answer 200 with an HTML runtime-error page).
+ */
+async function postOverpass(endpoint, query) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ENDPOINT_TIMEOUT_MS);
+
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('not an Overpass JSON response');
+  }
+  if (!Array.isArray(data.elements)) {
+    throw new Error(data.remark ? `remark: ${data.remark}` : 'no elements in response');
+  }
+  return data;
+}
 
 /**
  * Queries the buildings around a given location.
@@ -14,6 +75,9 @@ const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
  * @returns {Promise<Array>}
  */
 export async function queryBuildings(lat, lon, radiusM = 30) {
+  const cacheKey = `${lat.toFixed(4)},${lon.toFixed(4)},${radiusM}`;
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+
   const query = `
     [out:json][timeout:25];
     (
@@ -23,18 +87,29 @@ export async function queryBuildings(lat, lon, radiusM = 30) {
     out body geom;
   `;
 
-  const response = await fetch(OVERPASS_ENDPOINT, {
-    method: 'POST',
-    body: 'data=' + encodeURIComponent(query),
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-  });
+  // Last known good endpoint first, then the rest in order
+  const ordered = preferredEndpoint
+    ? [preferredEndpoint, ...OVERPASS_ENDPOINTS.filter((e) => e !== preferredEndpoint)]
+    : [...OVERPASS_ENDPOINTS];
 
-  if (!response.ok) {
-    throw new Error(`Overpass error: ${response.status}`);
+  const failures = [];
+  for (const endpoint of ordered) {
+    try {
+      const data = await postOverpass(endpoint, query);
+      preferredEndpoint = endpoint;
+      const buildings = data.elements.map(parseElement).filter(Boolean);
+
+      if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
+      cache.set(cacheKey, buildings);
+
+      return buildings;
+    } catch (err) {
+      failures.push(`${new URL(endpoint).host}: ${err.name === 'AbortError' ? 'timeout' : err.message}`);
+      if (preferredEndpoint === endpoint) preferredEndpoint = null;
+    }
   }
 
-  const data = await response.json();
-  return data.elements.map(parseElement).filter(Boolean);
+  throw new Error(`No Overpass endpoint answered. ${failures.join(' | ')}`);
 }
 
 function parseElement(el) {
