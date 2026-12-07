@@ -1,28 +1,38 @@
-# Sismik Kimlik · İstanbul
+# Seismic Identity · Istanbul
 
-Yapı bazlı sismik analiz için düşük maliyetli, ölçeklenebilir veri pipeline'ı.
+A low-cost, scalable data pipeline for building-scale seismic analysis.
 
-Her bina için kendi konumu, zemini ve doğal periyoduna göre okunan **sismik kimlik kartı** üretir. Mevcut sismik risk haritaları şehir veya ilçe bazında genelleme yaparken bu sistem yapı seviyesine iner.
+It produces a **seismic identity card** for every building, read from that building's own location, soil and natural period. Existing seismic risk maps generalise at city or district scale; this system goes down to the structure itself.
 
-**Faz 2 — Web platformu.** OSM bina seçimi + canlı kart üretimi + interaktif deprem detayları. İstanbul kapsamı, statik veri seti, GitHub Pages dağıtımı.
+**Phase 2 — web platform.** OSM building picker + live card generation + interactive earthquake details. Istanbul coverage, static dataset, deployed to GitHub Pages.
 
-İTÜ Mimari Tasarımda Bilişim YL · Özel Konular dersi final projesi.
+ITÜ Architectural Design Computing MSc · final project of the Special Topics course.
 
-## Çalıştırma
+## Running it
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173
-npm run build        # statik build → dist/
-npm run deploy       # GitHub Pages'e (gh-pages branch)
+npm run dev          # http://localhost:5173/sismik-kimlik-kart-generator/
+npm run build        # static build → dist/
+npm run preview      # serves dist/ with the production base path
 ```
 
-## Veri hazırlık (final teslim öncesi)
+Deployment runs on CI: every push to `master` builds this folder and publishes `dist/` to GitHub Pages through `.github/workflows/deploy.yml`. The `npm run deploy` script (gh-pages branch) is kept only as a manual fallback.
 
-Repo iki statik veri dosyasına bağımlı:
+The base path is set in `vite.config.js` and must match the repository name.
 
-- `public/data/combined_seismic.csv` — AFAD + Kandilli birleşik deprem verisi. Notebook `notebooks/01_scraping.ipynb` ile üretilir.
-- `public/data/vs30_istanbul.json` — USGS Global Vs30 raster'ından İstanbul bbox'una kırpılmış grid. Notebook `notebooks/02_vs30_gmpe.ipynb` içinde aşağıdaki adımla üretilecek:
+## Language
+
+The interface ships in English and switches to Turkish from the EN / TR control in the header. The choice is remembered per browser and mirrored onto `<html lang>`.
+
+All interface strings live in a single flat dictionary in `src/lib/i18n.jsx`. Components never hold literal text, and library modules return i18n keys rather than labels (`vs30Code()` returns `ZB`, the readable description comes from `vs30.ZB`). Place names inside earthquake records stay in Turkish, because they come from the AFAD/Kandilli catalogue and are data, not interface text.
+
+## Data preparation
+
+The app depends on two static data files:
+
+- `public/data/combined_seismic.csv` — merged AFAD + Kandilli earthquake data, produced by the notebooks under `pipeline/01_seismic_catalog/`.
+- `public/data/vs30_istanbul.json` — a grid cropped from the USGS Global Vs30 raster to the Istanbul bbox, produced in `notebooks/vs30_zemin-gmpe_hesap.ipynb` with the step below:
 
 ```python
 import rasterio
@@ -30,12 +40,12 @@ import json
 import numpy as np
 
 with rasterio.open('global_vs30.tif') as src:
-    # İstanbul bbox: lon 27.5–30.0, lat 40.6–41.6
+    # Istanbul bbox: lon 27.5–30.0, lat 40.6–41.6
     window = src.window(27.5, 40.6, 30.0, 41.6)
     data = src.read(1, window=window)
     transform = src.window_transform(window)
 
-# JSON formatı App'in beklediği şekilde
+# JSON shape expected by the app
 out = {
     "bounds": [27.5, 40.6, 30.0, 41.6],
     "resolution": float(abs(transform.a)),
@@ -45,65 +55,78 @@ with open('public/data/vs30_istanbul.json', 'w') as f:
     json.dump(out, f)
 ```
 
-## Görsel kodlama (kart anatomisi)
+## Visual encoding (card anatomy)
 
-| Öğe | Görsel kodlama | Veri kaynağı |
+| Element | Visual encoding | Data source |
 |---|---|---|
-| Merkez | Bina 2D plan (OSM poligonu) | Overpass API |
-| 1. halka | Vs30 zemin (renk = sınıf) | USGS Global Vs30 |
-| 2. halka | Rezonans bandı (kırmızı yay = T₀ ± 0.2s) | TBDY veya sensör |
-| Deprem nodu çapı | Magnitüd (Mw) | AFAD + Kandilli |
-| Nodun açısı | Olayın tahmini baskın periyodu (empirik) | hesaplama |
-| Nodun mesafesi | Episantr → bina uzaklığı (km) | hesaplama |
-| Nodun rengi | Mw kategorisi (3 sınıf) | hesaplama |
-| Nodun halkaları | Derinlik (sığ = çok halka) | AFAD + Kandilli |
-| Nodun doygunluğu | Yaş (yeni = doygun, eski = solgun) | tarih_saat |
-| Halo | T₀ ile rezonans eşleşmesi | hesaplama |
-| Alt panel | Tepki spektrumu eğrileri + T₀ çizgisi | hesaplama |
+| Centre | Building 2D plan (OSM polygon) | Overpass API |
+| 1st ring | Vs30 soil (colour = class) | USGS Global Vs30 |
+| 2nd ring | Resonance band (red arc = T₀ ± 0.2s) | TBDY or sensor |
+| Earthquake node diameter | Magnitude (Mw) | AFAD + Kandilli |
+| Node angle | Estimated dominant period of the event (empirical) | computed |
+| Node distance | Epicentre → building distance (km) | computed |
+| Node colour | Mw category (3 classes) | computed |
+| Node rings | Depth (shallower = more rings) | AFAD + Kandilli |
+| Node saturation | Age (recent = saturated, old = faded) | tarih_saat |
+| Halo | Resonance match with T₀ | computed |
+| Bottom panel | Response spectrum curves + T₀ line | computed |
 
-## Teslim dosyaları (final ödevi · 2.a–f)
+## Submission files (final assignment · 2.a–f)
 
-| Madde | Dosya |
+| Item | File |
 |---|---|
-| a) Cleaned dataset | `data/dataset.pkl` (notebook üretir) |
-| b) Data dictionary | `data/dataDictionary.json` |
-| c) Metadata | `data/metadata.json` |
-| d) Requirements | `requirements.txt` (Python) · `package.json` (JS) |
-| e) README | bu dosya |
-| f) Audit | `notebooks/04_audit.ipynb` + PDF çıktısı |
+| a) Cleaned dataset | `../teslim/dataset.pkl` |
+| b) Data dictionary | `../teslim/dataDictionary.json` |
+| c) Metadata | `../teslim/metadata.json` |
+| d) Requirements | `../teslim/requirements.txt` (Python) · `package.json` (JS) |
+| e) README | this file |
+| f) Audit | `../teslim/04_audit.ipynb` |
 
-## Dosya yapısı
+## File structure
 
 ```
-sismik-kimlik/
-├── data/                      Final teslim için statik veri
-├── public/data/               Vite serve eder (build'e dahil)
-├── notebooks/                 Veri toplama + denetim Colab'leri
+app/
+├── data/                      Static data kept for the submission
+├── public/data/               Served by Vite (included in the build)
+├── notebooks/                 Vs30 / GMPE Colab notebook
 ├── src/
-│   ├── App.jsx                Ana uygulama + state
+│   ├── App.jsx                Main application + state
 │   ├── components/
-│   │   ├── MapPicker.jsx      Leaflet harita + OSM seçimi
-│   │   ├── BuildingPanel.jsx  Bina stat strip
-│   │   ├── Card.jsx           SVG sismik kimlik kartı
-│   │   └── EventOverlay.jsx   Deprem nodu tıklama paneli
+│   │   ├── MapPicker.jsx      Leaflet map + OSM picking
+│   │   ├── BuildingPanel.jsx  Building stat strip
+│   │   ├── SensorPanel.jsx    CSV / Web Serial measurement + FFT results
+│   │   ├── Card.jsx           SVG seismic identity card
+│   │   ├── PrintSheet.jsx     Print / PDF layout
+│   │   ├── SpectrumChart.jsx  Mini FFT spectrum chart
+│   │   └── EventOverlay.jsx   Earthquake node detail panel
 │   └── lib/
-│       ├── encoding.js        Görsel matematik (Python'dan port)
+│       ├── i18n.jsx           EN/TR dictionary + language context
+│       ├── encoding.js        Visual mathematics (ported from Python)
 │       ├── overpass.js        OSM Overpass API
-│       ├── vs30Lookup.js      Vs30 grid sorgusu
-│       ├── t0Resolver.js      T₀ kaynak hiyerarşisi
-│       └── seismicData.js     CSV yükleyici
+│       ├── vs30Lookup.js      Vs30 grid lookup
+│       ├── t0Resolver.js      T₀ source hierarchy
+│       ├── sensorPipeline.js  CSV / serial parsing + FFT
+│       └── seismicData.js     CSV loader
 ├── package.json
 ├── vite.config.js
 └── tailwind.config.js
 ```
 
-## Yol haritası
+## External services
 
-- **Faz 1** — Statik kart, tek bina (Python jeneratör). _Tamamlandı._
-- **Faz 2** — Web platformu, OSM seçimi, interaktif kart. _Bu repo._
-- **Faz 3** — Şehir ölçeği veri tabanı, kalıcı linkler, QR kod, canlı veri.
-- **Faz 4** — Tasarım danışmanı modu (periyot-kararlı tasarım rehberi).
+The build is fully static and needs no backend and no API key. At runtime the page talks to:
 
-## Lisans
+- **Overpass API** for the building polygon and its tags, on each map click. Public endpoint, no key, so the first click can take a few seconds under load.
+- **OpenStreetMap tiles** for the basemap. No key; the tiles are desaturated with the `.basemap-muted` CSS filter to match the card palette.
+- **unpkg** for the Leaflet stylesheet and **rsms.me** for the Inter typeface.
+
+## Roadmap
+
+- **Phase 1** — Static card, single building (Python generator). _Done._
+- **Phase 2** — Web platform, OSM picker, interactive card. _This folder._
+- **Phase 3** — City-scale database, permanent links, QR codes, live data.
+- **Phase 4** — Design advisor mode (period-aware design guidance).
+
+## License
 
 MIT
