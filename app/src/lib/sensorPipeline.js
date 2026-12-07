@@ -1,14 +1,14 @@
 // ============================================================
-// Sensör Pipeline — FFT ile doğal frekans / T₀ tespiti
-// FAZ-1/sensor-pipeline/sensor_pipeline.ipynb'nin JS portu
+// Sensor pipeline — natural frequency / T₀ detection with an FFT
+// JS port of FAZ-1/sensor-pipeline/sensor_pipeline.ipynb
 //
-// Akış: CSV/seri veri → dt'den fs → DC (yerçekimi) çıkar →
-//       Hanning pencere → FFT → 0.3-15 Hz bandında tepe bul →
-//       baskın frekans → T₀ = 1/f
+// Flow: CSV / serial data → fs from dt → remove DC (gravity) →
+//       Hanning window → FFT → find peaks in the 0.3-15 Hz band →
+//       dominant frequency → T₀ = 1/f
 // ============================================================
 
-// ---- CSV ayrıştırma (yorum/başlık satırlarını atlar) ----
-// Arduino logger CSV'si: birkaç '#'/'=' yorum satırı + başlık + veri
+// ---- CSV parsing (skips comment / header lines) ----
+// Arduino logger CSV: a few '#'/'=' comment lines + header + data
 export function parseSensorCsv(text) {
   const lines = text.split(/\r?\n/);
   const dataLines = [];
@@ -17,7 +17,7 @@ export function parseSensorCsv(text) {
   for (const raw of lines) {
     const line = raw.trim();
     if (!line || line.startsWith('#') || line.startsWith('=')) continue;
-    // Başlık satırı: timestamp veya az içeren, sayısal olmayan satır
+    // Header line: non-numeric line containing timestamp or similar
     if (header === null && /[a-zA-Z]/.test(line) && /timestamp|az/i.test(line)) {
       header = line.split(',').map((s) => s.trim().toLowerCase());
       continue;
@@ -25,7 +25,7 @@ export function parseSensorCsv(text) {
     dataLines.push(line);
   }
 
-  // Sütun indekslerini başlığa göre belirle, yoksa varsayılan sıraya düş
+  // Resolve column indices from the header, fall back to the default order
   const col = (name, fallback) => {
     if (header) {
       const i = header.indexOf(name);
@@ -39,8 +39,8 @@ export function parseSensorCsv(text) {
   return rowsToSamples(dataLines, iT, iAz);
 }
 
-// ---- Canlı seri satırlarından örnek üret ----
-// satırlar: "timestamp_ms,ax_g,ay_g,az_g,..." varsayımı (sketch ile teyit edilecek)
+// ---- Build samples from live serial lines ----
+// lines assumed as "timestamp_ms,ax_g,ay_g,az_g,..." (to be confirmed with the sketch)
 export function parseSerialLines(lines, { iT = 0, iAz = 3 } = {}) {
   const dataLines = lines
     .map((l) => l.trim())
@@ -64,35 +64,35 @@ function rowsToSamples(dataLines, iT, iAz) {
   return { t, az };
 }
 
-// ---- Ana analiz ----
+// ---- Main analysis ----
 export function analyzeVibration({ t, az }) {
   if (!az || az.length < 64) {
-    throw new Error('Yetersiz örnek (en az ~64 satır gerekir)');
+    throw new Error('ERR_TOO_FEW_SAMPLES');
   }
 
-  // Örnekleme hızı — dt medyanından
+  // Sampling rate — from the median dt
   const dts = [];
   for (let i = 1; i < t.length; i++) dts.push((t[i] - t[i - 1]) / 1000);
   const medianDt = median(dts.filter((d) => d > 0));
   const fs = medianDt > 0 ? 1 / medianDt : 200;
   const durationS = (t[t.length - 1] - t[0]) / 1000;
 
-  // DC (yerçekimi offset) çıkar
+  // Remove the DC (gravity) offset
   const mean = az.reduce((s, v) => s + v, 0) / az.length;
   const ac = az.map((v) => v - mean);
 
-  // Hanning penceresi
+  // Hanning window
   const N = ac.length;
   const windowed = ac.map((v, i) => v * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1))));
 
-  // FFT (2'nin kuvvetine sıfır doldur)
+  // FFT (zero-pad to a power of two)
   const M = nextPow2(N);
   const re = new Float64Array(M);
   const im = new Float64Array(M);
   for (let i = 0; i < N; i++) re[i] = windowed[i];
   fftInPlace(re, im);
 
-  // Tek taraflı genlik spektrumu
+  // One-sided amplitude spectrum
   const half = M / 2;
   const freqs = new Float64Array(half);
   const mag = new Float64Array(half);
@@ -101,7 +101,7 @@ export function analyzeVibration({ t, az }) {
     mag[k] = (2 / N) * Math.hypot(re[k], im[k]);
   }
 
-  // İlgilenilen bant: 0.3 - 15 Hz
+  // Band of interest: 0.3 - 15 Hz
   const peaks = findPeaks(freqs, mag, 0.3, 15.0);
   const dominant = peaks[0] || null;
 
@@ -117,14 +117,14 @@ export function analyzeVibration({ t, az }) {
       period: round(1 / p.freq, 3),
       amp: round(p.amp, 6),
     })),
-    // grafik için hafif örneklenmiş spektrum (band içi)
+    // lightly sampled spectrum for the chart (within the band)
     spectrum: sampleSpectrum(freqs, mag, 0.3, 15.0, 240),
   };
 }
 
-// ---- Tepe bulma (find_peaks benzeri) ----
+// ---- Peak finding (find_peaks equivalent) ----
 function findPeaks(freqs, mag, fLo, fHi) {
-  // Bant içi maks genlik
+  // Max amplitude within the band
   let bandMax = 0;
   for (let k = 1; k < freqs.length; k++) {
     if (freqs[k] >= fLo && freqs[k] <= fHi && mag[k] > bandMax) bandMax = mag[k];
@@ -135,13 +135,13 @@ function findPeaks(freqs, mag, fLo, fHi) {
     if (freqs[k] < fLo || freqs[k] > fHi) continue;
     const m = mag[k];
     if (m < heightThr) continue;
-    // yerel maksimum (±2 komşu)
+    // local maximum (±2 neighbours)
     if (m >= mag[k - 1] && m >= mag[k + 1] && m > mag[k - 2] && m > mag[k + 2]) {
       peaks.push({ freq: freqs[k], amp: m });
     }
   }
   peaks.sort((a, b) => b.amp - a.amp);
-  // birbirine çok yakın tepeleri ele (min 0.3 Hz aralık)
+  // drop peaks that sit too close together (min 0.3 Hz apart)
   const filtered = [];
   for (const p of peaks) {
     if (filtered.every((q) => Math.abs(q.freq - p.freq) > 0.3)) filtered.push(p);
@@ -164,7 +164,7 @@ function sampleSpectrum(freqs, mag, fLo, fHi, n) {
   return out;
 }
 
-// ---- FFT yardımcıları (iteratif radix-2) ----
+// ---- FFT helpers (iterative radix-2) ----
 function nextPow2(n) {
   let p = 1;
   while (p < n) p <<= 1;

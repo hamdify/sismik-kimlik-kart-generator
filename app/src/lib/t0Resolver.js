@@ -1,15 +1,18 @@
 // ============================================================
-// T₀ Çözücü — kaynak hiyerarşisi
+// T₀ resolver — source hierarchy
 //
-// Karar 4'e göre: sensor değerine bağımlı kalıyoruz, çünkü
-// projenin Arduino kurulumu bunu üretiyor.
-// Ama web UI'da kullanıcı sensör getiremez. Bu yüzden:
+// The project keeps relying on the sensor value, because the
+// Arduino rig of this project produces exactly that. A web user
+// cannot bring a sensor along, so the order is:
 //
-// 1. Sensor (kalibre, en güvenilir) ─── pilot bina için 0.72s
-// 2. Kullanıcı manuel girişi (override)
-// 3. OSM'den yüksekliğe göre TBDY formülü (fallback, tahmin)
+// 1. Sensor (calibrated, most reliable) ─── 0.72s for the pilot building
+// 2. Manual user entry (override)
+// 3. TBDY formula from the OSM height (fallback, estimate)
 //
-// UI her durumda "kaynak rozeti" gösterir → şeffaflık.
+// The UI always shows a "source badge" → transparency.
+//
+// Labels are returned as i18n keys (+ params) so the caller can
+// render them in the active language.
 // ============================================================
 
 import { estimateT0FromHeight, heightFromFloors } from './encoding.js';
@@ -21,12 +24,12 @@ export const T0_SOURCE = {
 };
 
 export function resolveT0({ measuredT0, sensorT0, manualT0, osmFloors, osmHeight, system = 'concrete' }) {
-  // Arayüz üzerinden yapılan canlı/CSV sensör ölçümü — en güvenilir
+  // Live / CSV sensor measurement taken through the UI — most reliable
   if (measuredT0 != null && measuredT0 > 0) {
     return {
       value: measuredT0,
       source: T0_SOURCE.SENSOR,
-      label: 'MPU6050 · arayüz ölçümü',
+      labelKey: 't0.sensorUi',
       confidence: 'high',
     };
   }
@@ -34,7 +37,7 @@ export function resolveT0({ measuredT0, sensorT0, manualT0, osmFloors, osmHeight
     return {
       value: sensorT0,
       source: T0_SOURCE.SENSOR,
-      label: 'MPU6050 ölçümü',
+      labelKey: 't0.sensor',
       confidence: 'high',
     };
   }
@@ -42,11 +45,11 @@ export function resolveT0({ measuredT0, sensorT0, manualT0, osmFloors, osmHeight
     return {
       value: manualT0,
       source: T0_SOURCE.MANUAL,
-      label: 'manuel giriş',
+      labelKey: 't0.manual',
       confidence: 'medium',
     };
   }
-  // OSM'den
+  // From OSM
   const heightM = osmHeight != null ? osmHeight :
                   osmFloors != null ? heightFromFloors(osmFloors) :
                   null;
@@ -54,19 +57,20 @@ export function resolveT0({ measuredT0, sensorT0, manualT0, osmFloors, osmHeight
     return {
       value: estimateT0FromHeight(heightM, system),
       source: T0_SOURCE.ESTIMATED,
-      label: `TBDY tahmin · ${heightM.toFixed(0)}m`,
+      labelKey: 't0.estimated',
+      labelParams: { h: heightM.toFixed(0) },
       confidence: 'low',
     };
   }
   return null;
 }
 
-// Konfidans rozetinin rengini döner
+// Colour of the confidence badge
 export function sourceColor(source) {
   switch (source) {
-    case T0_SOURCE.SENSOR:    return '#3B6D11';  // yeşil
+    case T0_SOURCE.SENSOR:    return '#3B6D11';  // green
     case T0_SOURCE.MANUAL:    return '#BA7517';  // amber
-    case T0_SOURCE.ESTIMATED: return '#888780';  // gri
+    case T0_SOURCE.ESTIMATED: return '#888780';  // grey
     default: return '#888780';
   }
 }

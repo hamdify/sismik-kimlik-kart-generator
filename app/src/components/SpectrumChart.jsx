@@ -1,4 +1,4 @@
-// Sensör FFT spektrumu mini grafik — SensorPanel ve PrintSheet'te ortak
+// Mini FFT spectrum chart — shared by SensorPanel and PrintSheet
 export default function SpectrumChart({ data, peaks, height = 'h-14' }) {
   if (!data || data.length === 0) return null;
   const W = 300, H = 56, pad = 4;
