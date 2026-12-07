@@ -1,5 +1,7 @@
 # Sismik Kimlik · İstanbul
 
+**Canlı demo → https://hamdify.github.io/sismik-kimlik-kart-generator/**
+
 Yapı bazlı sismik analiz için düşük maliyetli, ölçeklenebilir bir veri pipeline'ı ve web platformu.
 
 Her bina için kendi konumu, zemini ve doğal periyoduna göre okunan bir **sismik kimlik kartı** üretir. Mevcut deprem risk haritaları şehir veya ilçe ölçeğinde genelleme yaparken — aynı mahalledeki iki bina aynı renge boyanırken — bu sistem yapı seviyesine iner.
@@ -41,7 +43,7 @@ OSM bina seçimi, canlı kart üretimi, interaktif deprem detayları. İstanbul 
 ```bash
 cd app
 npm install
-npm run dev          # http://localhost:5173
+npm run dev          # http://localhost:5173/sismik-kimlik-kart-generator/
 ```
 
 Uygulamanın kendi ayrıntılı dokümantasyonu (kart anatomisi, görsel kodlama tablosu, dosya yapısı): [`app/README.md`](app/README.md).
