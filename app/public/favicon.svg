@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Seismic Identity</title>
+  <rect width="64" height="64" fill="#F1EFE8"/>
+
+  <!-- resonance band base -->
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#888780" stroke-width="6" opacity="0.25"/>
+  <!-- resonance hot arc (T0 window) -->
+  <path d="M 32 12 A 20 20 0 0 1 51.7 28.5" fill="none" stroke="#A32D2D" stroke-width="6" opacity="0.85"/>
+
+  <!-- soil ring (Vs30 class) -->
+  <circle cx="32" cy="32" r="11" fill="none" stroke="#97C459" stroke-width="6" opacity="0.65"/>
+
+  <!-- T0 needle -->
+  <line x1="41.6" y1="20.5" x2="48.1" y2="12.9" stroke="#791F1F" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- building core -->
+  <circle cx="32" cy="32" r="5.5" fill="#2C2C2A"/>
+</svg>
