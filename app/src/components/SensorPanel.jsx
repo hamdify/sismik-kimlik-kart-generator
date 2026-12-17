@@ -5,6 +5,7 @@ import {
   analyzeVibration,
 } from '../lib/sensorPipeline.js';
 import SpectrumChart from './SpectrumChart.jsx';
+import MeasurementMethod from './MeasurementMethod.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 
 const WEB_SERIAL = typeof navigator !== 'undefined' && 'serial' in navigator;
@@ -23,6 +24,7 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
   const [elapsed, setElapsed] = useState(0);
   const [sampleCount, setSampleCount] = useState(0);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [methodOpen, setMethodOpen] = useState(false);
   const fileRef = useRef(null);
   const stopRef = useRef(false);
 
@@ -144,8 +146,16 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
   return (
     <div className="bg-paper border-b border-hair px-5 py-4">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[10px] tracking-[0.2em] font-semibold text-red">
-          {t('sensor.title')}
+        <div className="flex items-baseline gap-2">
+          <div className="text-[10px] tracking-[0.2em] font-semibold text-red">
+            {t('sensor.title')}
+          </div>
+          <button
+            onClick={() => setMethodOpen(true)}
+            className="text-[10px] text-red underline decoration-dotted underline-offset-2 hover:decoration-solid"
+          >
+            {t('method.open')}
+          </button>
         </div>
         {measuredT0 != null && (
           <button
@@ -279,6 +289,8 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
           {t('sensor.noSerialNote')}
         </div>
       )}
+
+      <MeasurementMethod open={methodOpen} onClose={() => setMethodOpen(false)} />
     </div>
   );
 }
