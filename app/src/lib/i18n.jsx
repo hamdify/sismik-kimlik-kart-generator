@@ -49,7 +49,7 @@ const DICT = {
     'panel.floorCount': 'Floor count:',
     'panel.manualT0': 'Manual T₀ (s):',
     'panel.system': 'System:',
-    'panel.sensorNote': 'sensor measurement · 7.51 Hz',
+    'panel.sensorNote': 'pilot building · T₀ assumed, not measured',
 
     // ---- structural system ----
     'system.concrete': 'Reinforced concrete',
@@ -59,14 +59,19 @@ const DICT = {
 
     // ---- T₀ source labels ----
     't0.sensorUi': 'MPU6050 · in-app measurement',
-    't0.sensor': 'MPU6050 measurement',
     't0.manual': 'manual entry',
+    't0.assumed': 'assumed · not measured',
     't0.estimated': 'TBDY estimate · {h}m',
 
     // ---- sensor panel ----
     'sensor.title': 'SENSOR MEASUREMENT · COMPUTE T₀',
     'sensor.clear': 'clear measurement',
     'sensor.uploadCsv': 'Upload CSV',
+    'sensor.loadSample': 'Sample measurement',
+    'sensor.sampleLoading': 'Running FFT...',
+    'sensor.sampleTitle': 'Run a real accelerometer recording through the pipeline',
+    'sensor.srcSample': 'sample recording · Taşkışla, Istanbul',
+    'sensor.sampleNote': 'Recorded with an MPU6050 on a third-floor slab at Taşkışla, Istanbul. At 7.5 Hz this is a slab mode, not the fundamental period of a whole building, so read it as a demonstration of the measurement pipeline rather than a structure\u2019s own T₀.',
     'sensor.startLive': '● Start live measurement',
     'sensor.stop': '■ Stop · {s}s / {n} lines',
     'sensor.liveTitle': 'Live measurement from the Arduino serial port',
@@ -85,8 +90,29 @@ const DICT = {
     'sensor.err.port': 'Could not open the serial port: {msg}',
     'sensor.err.read': 'Read error: {msg}',
     'sensor.err.csv': 'Could not process the CSV',
+    'sensor.err.sample': 'Could not load the sample recording',
     'sensor.err.live': 'Could not process the live data',
     'sensor.err.tooFewSamples': 'Not enough samples (at least ~64 lines required)',
+
+    // ---- first-visit guide ----
+    'help.openAria': 'What is this?',
+    'help.title': 'What is this?',
+    'help.intro': 'Every building has a natural period, the rhythm it sways at. When ground shaking arrives with that same rhythm the two resonate and the structure takes far more punishment. This page builds one card per building from its own soil, height and period, instead of colouring a whole district the same shade.',
+    'help.step1': 'A card is already drawn for the pilot building in Kadıköy. The ring is the soil, the red arc is its resonance band, and every dot is a recorded earthquake placed by period, distance and magnitude. Click a dot for the record behind it.',
+    'help.step2': 'Click any building on the map. Its outline, floor count and height come from OpenStreetMap and the card is rebuilt for that structure.',
+    'help.step3': 'Press "Sample measurement" to run a real accelerometer recording through the FFT and watch T₀, and the card with it, change.',
+    'help.sourcesTitle': 'Where T₀ comes from',
+    'help.src.sensor': 'Green: measured in the app from an accelerometer recording.',
+    'help.src.manual': 'Amber: typed in, or assumed for the pilot building. Plausible, but not measured.',
+    'help.src.estimated': 'Grey: the TBDY empirical formula applied to the building height.',
+    'help.dataNote': 'Soil from USGS Vs30, earthquakes from the AFAD and Kandilli catalogues, building geometry from OpenStreetMap. Period measurements use an Arduino with an MPU6050 accelerometer.',
+    'help.dismiss': 'Start exploring',
+
+    // ---- term tooltips ----
+    'tip.floors': 'Number of storeys. Taken from OpenStreetMap where tagged, otherwise typed in below.',
+    'tip.height': 'Building height. Taken from OpenStreetMap where tagged, otherwise estimated at 3 m per storey.',
+    'tip.vs30': 'Average shear-wave velocity in the top 30 m of soil, in m/s. Lower means softer ground and stronger shaking.',
+    'tip.t0': 'Natural period: how long the building takes to complete one sway. Earthquakes arriving at a similar period are the dangerous ones.',
 
     // ---- event overlay ----
     'event.title': 'EARTHQUAKE EVENT',
@@ -209,7 +235,7 @@ const DICT = {
     'panel.floorCount': 'Kat sayısı:',
     'panel.manualT0': 'Manuel T₀ (sn):',
     'panel.system': 'Sistem:',
-    'panel.sensorNote': 'sensör ölçümü · 7.51 Hz',
+    'panel.sensorNote': 'pilot bina · T₀ varsayılan, ölçüm değil',
 
     // ---- structural system ----
     'system.concrete': 'Betonarme',
@@ -219,14 +245,19 @@ const DICT = {
 
     // ---- T₀ source labels ----
     't0.sensorUi': 'MPU6050 · arayüz ölçümü',
-    't0.sensor': 'MPU6050 ölçümü',
     't0.manual': 'manuel giriş',
+    't0.assumed': 'varsayılan · ölçüm değil',
     't0.estimated': 'TBDY tahmin · {h}m',
 
     // ---- sensor panel ----
     'sensor.title': 'SENSÖR ÖLÇÜMÜ · T₀ HESAPLA',
     'sensor.clear': 'ölçümü temizle',
     'sensor.uploadCsv': 'CSV yükle',
+    'sensor.loadSample': 'Örnek ölçüm',
+    'sensor.sampleLoading': 'FFT çalışıyor...',
+    'sensor.sampleTitle': 'Gerçek bir ivmeölçer kaydını pipeline\u2019dan geçir',
+    'sensor.srcSample': 'örnek kayıt · Taşkışla, İstanbul',
+    'sensor.sampleNote': 'Taşkışla\u2019da üçüncü kat döşemesine konan MPU6050 ile alındı. 7.5 Hz bir döşeme modu, bütün bir binanın temel periyodu değil; bunu bir yapının kendi T₀\u2019ı olarak değil, ölçüm hattının çalıştığının gösterimi olarak oku.',
     'sensor.startLive': '● Canlı ölçüm başlat',
     'sensor.stop': '■ Durdur · {s}s / {n} satır',
     'sensor.liveTitle': 'Arduino seri portundan canlı ölçüm',
@@ -245,8 +276,29 @@ const DICT = {
     'sensor.err.port': 'Seri port açılamadı: {msg}',
     'sensor.err.read': 'Okuma hatası: {msg}',
     'sensor.err.csv': 'CSV işlenemedi',
+    'sensor.err.sample': 'Örnek kayıt yüklenemedi',
     'sensor.err.live': 'Canlı veri işlenemedi',
     'sensor.err.tooFewSamples': 'Yetersiz örnek (en az ~64 satır gerekir)',
+
+    // ---- first-visit guide ----
+    'help.openAria': 'Bu nedir?',
+    'help.title': 'Bu nedir?',
+    'help.intro': 'Her binanın bir doğal periyodu, yani salınırken tuttuğu bir ritmi vardır. Yer hareketi aynı ritimle geldiğinde ikisi rezonansa girer ve yapı çok daha fazla zorlanır. Bu sayfa, koca bir ilçeyi tek renge boyamak yerine her bina için kendi zemini, yüksekliği ve periyoduyla ayrı bir kart üretir.',
+    'help.step1': 'Kadıköy\u2019deki pilot bina için kart hazır çizili. Halka zemini, kırmızı yay rezonans bandını gösteriyor; her nokta periyoduna, uzaklığına ve büyüklüğüne göre yerleştirilmiş bir deprem kaydı. Kaydın ayrıntısı için noktaya tıkla.',
+    'help.step2': 'Haritada herhangi bir binaya tıkla. Sınırı, kat sayısı ve yüksekliği OpenStreetMap\u2019ten gelir, kart o yapı için yeniden üretilir.',
+    'help.step3': '"Örnek ölçüm" düğmesi gerçek bir ivmeölçer kaydını FFT\u2019den geçirir; T₀\u2019ın ve onunla birlikte kartın değişmesini izle.',
+    'help.sourcesTitle': 'T₀ nereden geliyor',
+    'help.src.sensor': 'Yeşil: bir ivmeölçer kaydından, uygulama içinde ölçüldü.',
+    'help.src.manual': 'Amber: elle girildi ya da pilot bina için varsayıldı. Makul, ama ölçüm değil.',
+    'help.src.estimated': 'Gri: bina yüksekliğine uygulanan TBDY ampirik formülü.',
+    'help.dataNote': 'Zemin USGS Vs30\u2019dan, depremler AFAD ve Kandilli kataloglarından, bina geometrisi OpenStreetMap\u2019ten. Periyot ölçümleri Arduino ve MPU6050 ivmeölçer ile yapılıyor.',
+    'help.dismiss': 'Keşfetmeye başla',
+
+    // ---- term tooltips ----
+    'tip.floors': 'Kat sayısı. Etiketliyse OpenStreetMap\u2019ten gelir, değilse aşağıdan elle girilir.',
+    'tip.height': 'Bina yüksekliği. Etiketliyse OpenStreetMap\u2019ten gelir, değilse kat başına 3 m sayılır.',
+    'tip.vs30': 'Zeminin üst 30 m\u2019sindeki ortalama kayma dalgası hızı, m/s. Düşük değer daha yumuşak zemin ve daha şiddetli sarsıntı demek.',
+    'tip.t0': 'Doğal periyot: binanın bir salınımı tamamlama süresi. Tehlikeli olan, benzer periyotla gelen depremler.',
 
     // ---- event overlay ----
     'event.title': 'DEPREM OLAYI',

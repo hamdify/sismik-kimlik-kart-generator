@@ -5,11 +5,18 @@ import SensorPanel from './components/SensorPanel.jsx';
 import Card from './components/Card.jsx';
 import PrintSheet from './components/PrintSheet.jsx';
 import EventOverlay from './components/EventOverlay.jsx';
+import HelpOverlay from './components/HelpOverlay.jsx';
 import { loadSeismicData } from './lib/seismicData.js';
 import { loadVs30, lookupVs30 } from './lib/vs30Lookup.js';
 import { resolveT0 } from './lib/t0Resolver.js';
 import { prepareEvents } from './lib/encoding.js';
 import { useI18n, LANGS } from './lib/i18n.jsx';
+
+// T₀ the pilot building ships with. This is an assumed value, not a
+// measurement: it is plausible for a 12-storey concrete frame, but no
+// sensor reading and no formula produced it. The resolver reports it
+// as "assumed" so the card never presents it as measured.
+const ASSUMED_PILOT_T0 = 0.72;
 
 // Exhibition default — pilot building B-0421 Kadıköy
 const PILOT_BUILDING = {
@@ -28,7 +35,6 @@ export default function App() {
   const [allEvents, setAllEvents] = useState(null);
   const [vs30Data, setVs30Data] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState(PILOT_BUILDING);
-  const [sensorT0, setSensorT0] = useState(0.72);  // fixed for the pilot building
   const [manualT0, setManualT0] = useState(null);
   const [measuredT0, setMeasuredT0] = useState(null);  // measured through the UI
   const [sensorResult, setSensorResult] = useState(null);  // vibration chart for the PDF
@@ -39,6 +45,7 @@ export default function App() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [markedEvent, setMarkedEvent] = useState(null);  // persistent epicentre marker
   const [loading, setLoading] = useState(true);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // First load: earthquake catalogue + Vs30 grid
   useEffect(() => {
@@ -70,9 +77,9 @@ export default function App() {
   };
 
   const t0Resolved = resolveT0({
-    measuredT0,  // CSV / live measurement from the UI — highest priority
-    sensorT0: selectedBuilding.osmId === null ? sensorT0 : null,  // pilot building only
-    manualT0,
+    measuredT0,  // sensor measurement taken in the UI — highest priority
+    manualT0,    // typed by the user, overrides the assumed value
+    assumedT0: selectedBuilding.osmId === null ? ASSUMED_PILOT_T0 : null,  // pilot only
     osmFloors: effectiveFloors,
     osmHeight: selectedBuilding.height,
     system,
@@ -102,6 +109,15 @@ export default function App() {
           <div className="text-[11px] text-muted italic">
             {t('app.phase')}
           </div>
+
+          <button
+            onClick={() => setHelpOpen(true)}
+            className="w-6 h-6 flex items-center justify-center text-[11px] font-semibold border border-hair bg-white text-muted hover:text-charcoal hover:border-red"
+            aria-label={t('help.openAria')}
+            title={t('help.openAria')}
+          >
+            ?
+          </button>
 
           {/* Language switch */}
           <div
@@ -200,6 +216,9 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {/* First-visit guide, reopened from the header */}
+      <HelpOverlay open={helpOpen} onOpenChange={setHelpOpen} />
 
       {/* Earthquake node click overlay */}
       {selectedEvent && (

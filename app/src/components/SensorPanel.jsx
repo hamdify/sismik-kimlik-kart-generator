@@ -22,12 +22,39 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [sampleCount, setSampleCount] = useState(0);
+  const [loadingSample, setLoadingSample] = useState(false);
   const fileRef = useRef(null);
   const stopRef = useRef(false);
 
   function pipelineError(err, fallbackKey) {
     const key = ERROR_KEYS[err?.message];
     return key ? { key } : { key: fallbackKey };
+  }
+
+  // ---- Bundled sample measurement ----
+  // Most visitors have neither a CSV nor an Arduino to hand, which left
+  // the two buttons below unusable and the measurement side of the
+  // project invisible. This runs the real recording shipped with the
+  // repo through the same pipeline a live measurement would take.
+  async function loadSample() {
+    setError(null);
+    setLoadingSample(true);
+    try {
+      const url = `${import.meta.env.BASE_URL}data/sample-vibration-taskisla.csv`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = await response.text();
+      const samples = parseSensorCsv(text);
+      const res = analyzeVibration(samples);
+      const tagged = { ...res, srcKey: 'sensor.srcSample', isSample: true };
+      setResult(tagged);
+      onResult?.(tagged);
+    } catch (err) {
+      setError(pipelineError(err, 'sensor.err.sample'));
+      setResult(null);
+    } finally {
+      setLoadingSample(false);
+    }
   }
 
   // ---- CSV upload ----
@@ -132,6 +159,15 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
 
       <div className="flex items-center gap-2 mb-3">
         <button
+          onClick={loadSample}
+          disabled={loadingSample}
+          title={t('sensor.sampleTitle')}
+          className="px-3 py-1.5 text-[11px] font-semibold border border-red bg-red text-cream hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {loadingSample ? t('sensor.sampleLoading') : t('sensor.loadSample')}
+        </button>
+
+        <button
           onClick={() => fileRef.current?.click()}
           className="px-3 py-1.5 text-[11px] border border-hair bg-white text-charcoal hover:border-red"
         >
@@ -186,6 +222,12 @@ export default function SensorPanel({ measuredT0, onMeasuredT0, onClear, onResul
             <Metric label={t('sensor.period')} value={result.periodS ? `${result.periodS} s` : '—'} />
             <Metric label={t('sensor.resolution')} value={`${result.freqResHz} Hz`} />
           </div>
+
+          {result.isSample && (
+            <div className="text-[11px] text-charcoal bg-cream border border-hair px-2.5 py-1.5 mb-2 leading-relaxed">
+              {t('sensor.sampleNote')}
+            </div>
+          )}
 
           {/* Mini spectrum chart */}
           {result.spectrum && <SpectrumChart data={result.spectrum} peaks={result.peaks} />}

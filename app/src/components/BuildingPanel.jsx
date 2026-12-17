@@ -1,5 +1,5 @@
 import { vs30Code, heightFromFloors } from '../lib/encoding.js';
-import { sourceColor } from '../lib/t0Resolver.js';
+import { sourceColor, T0_SOURCE } from '../lib/t0Resolver.js';
 import { useI18n } from '../lib/i18n.jsx';
 
 const SYSTEMS = ['concrete', 'steel', 'masonry', 'composite'];
@@ -55,6 +55,7 @@ export default function BuildingPanel({
       <div className="grid grid-cols-4 gap-2 mb-3">
         <Stat
           label={t('panel.floors')}
+          tip={t('tip.floors')}
           value={effectiveFloors ?? '?'}
           hint={
             manualFloors != null ? t('panel.hint.manual')
@@ -64,6 +65,7 @@ export default function BuildingPanel({
         />
         <Stat
           label={t('panel.height')}
+          tip={t('tip.height')}
           value={
             building.height ? `${Math.round(building.height)}m`
             : effectiveFloors ? `${Math.round(heightFromFloors(effectiveFloors))}m`
@@ -77,11 +79,13 @@ export default function BuildingPanel({
         />
         <Stat
           label={t('panel.vs30')}
+          tip={t('tip.vs30')}
           value={vs30 ? `${Math.round(vs30)}` : '?'}
           hint={vs30 ? vs30Code(vs30) : t('panel.hint.querying')}
         />
         <Stat
           label={t('panel.t0')}
+          tip={t('tip.t0')}
           value={t0Resolved ? `${t0Resolved.value.toFixed(2)}s` : '?'}
           hint={
             t0Resolved
@@ -136,7 +140,7 @@ export default function BuildingPanel({
             ))}
           </select>
         </label>
-        {building.osmId === null && (
+        {t0Resolved?.source === T0_SOURCE.ASSUMED && (
           <span className="ml-auto text-[10px] text-amber italic">
             {t('panel.sensorNote')}
           </span>
@@ -146,10 +150,15 @@ export default function BuildingPanel({
   );
 }
 
-function Stat({ label, value, hint, hintColor = '#888780' }) {
+function Stat({ label, value, hint, tip, hintColor = '#888780' }) {
   return (
     <div className="border border-hair bg-white px-2 py-1.5">
-      <div className="text-[9px] tracking-wider font-semibold text-muted uppercase">
+      <div
+        className={`text-[9px] tracking-wider font-semibold text-muted uppercase ${
+          tip ? 'underline decoration-dotted decoration-hint underline-offset-2 cursor-help' : ''
+        }`}
+        title={tip || undefined}
+      >
         {label}
       </div>
       <div className="text-base font-serif text-charcoal leading-tight">
