@@ -38,6 +38,8 @@ The natural period drives the resonance band, the earthquake angles and the risk
 | Assumed | amber | The value the pilot building ships with. Plausible for a 12-storey concrete frame, but not measured and not derived. |
 | Estimated | grey | TBDY empirical formula `T = Ct · H^0.75` applied to the OSM height. |
 
+The **how it works** link in the sensor panel opens a short account of the measurement side: the rig (MPU6050 over I²C, ±2 g, on-chip low-pass at ~44 Hz, 500 Hz internal rate logged at ~200 Hz, raw 16-bit counts over serial at 115200 baud, converted off the board as `count / 16384`), the signal chain (median time step to sampling rate, DC removal, Hanning window, zero-padded FFT, peak search in 0.3-15 Hz, T₀ = 1/f) and the provenance of the bundled recording, with links to the sketch, the notebook and the raw CSV so a reader can check the numbers.
+
 The **Sample measurement** button runs `public/data/sample-vibration-taskisla.csv` through the same FFT a live measurement would take. That recording is an MPU6050 on a third-floor slab at Taşkışla, Istanbul; its 7.5 Hz peak is a slab mode, not the fundamental period of a building, and the interface says so when it loads. It is there to demonstrate the measurement pipeline on real data, since most visitors have neither a CSV nor an Arduino to hand.
 
 ## Data preparation
@@ -111,6 +113,7 @@ app/
 │   │   ├── Card.jsx           SVG seismic identity card
 │   │   ├── PrintSheet.jsx     Print / PDF layout
 │   │   ├── HelpOverlay.jsx    First-visit guide
+│   │   ├── MeasurementMethod.jsx  How the period is measured
 │   │   ├── SpectrumChart.jsx  Mini FFT spectrum chart
 │   │   └── EventOverlay.jsx   Earthquake node detail panel
 │   └── lib/
