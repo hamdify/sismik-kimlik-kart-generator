@@ -27,6 +27,19 @@ The interface ships in English and switches to Turkish from the EN / TR control 
 
 All interface strings live in a single flat dictionary in `src/lib/i18n.jsx`. Components never hold literal text, and library modules return i18n keys rather than labels (`vs30Code()` returns `ZB`, the readable description comes from `vs30.ZB`). Place names inside earthquake records stay in Turkish, because they come from the AFAD/Kandilli catalogue and are data, not interface text.
 
+## Where T₀ comes from
+
+The natural period drives the resonance band, the earthquake angles and the risk line on the card, so the app never shows it without saying where it came from. `lib/t0Resolver.js` picks the best source available and returns a badge with it:
+
+| Source | Badge | Meaning |
+|---|---|---|
+| Sensor | green | Measured in the app from an accelerometer recording (CSV upload, bundled sample, or Web Serial). |
+| Manual | amber | Typed in by the user. |
+| Assumed | amber | The value the pilot building ships with. Plausible for a 12-storey concrete frame, but not measured and not derived. |
+| Estimated | grey | TBDY empirical formula `T = Ct · H^0.75` applied to the OSM height. |
+
+The **Sample measurement** button runs `public/data/sample-vibration-taskisla.csv` through the same FFT a live measurement would take. That recording is an MPU6050 on a third-floor slab at Taşkışla, Istanbul; its 7.5 Hz peak is a slab mode, not the fundamental period of a building, and the interface says so when it loads. It is there to demonstrate the measurement pipeline on real data, since most visitors have neither a CSV nor an Arduino to hand.
+
 ## Data preparation
 
 The app depends on two static data files:
@@ -97,6 +110,7 @@ app/
 │   │   ├── SensorPanel.jsx    CSV / Web Serial measurement + FFT results
 │   │   ├── Card.jsx           SVG seismic identity card
 │   │   ├── PrintSheet.jsx     Print / PDF layout
+│   │   ├── HelpOverlay.jsx    First-visit guide
 │   │   ├── SpectrumChart.jsx  Mini FFT spectrum chart
 │   │   └── EventOverlay.jsx   Earthquake node detail panel
 │   └── lib/
@@ -114,7 +128,7 @@ app/
 
 ## External services
 
-The build is fully static and needs no backend and no API key. At runtime the page talks to:
+The build is fully static and needs no backend and no API key. The sample vibration recording is bundled, so the measurement demonstration works offline too. At runtime the page talks to:
 
 - **Overpass API** for the building polygon and its tags, on each map click. Public endpoint, no key, so the first click can take a few seconds under load.
 - **OpenStreetMap tiles** for the basemap. No key; the tiles are desaturated with the `.basemap-muted` CSS filter to match the card palette.
